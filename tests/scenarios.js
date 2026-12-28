@@ -58,9 +58,11 @@ export async function scenarios(Database, repository) {
     assert.equal((await a.run('botWin',win)).balance,20);
     assert.equal((await b.run('botWin',win)).reward,0);
     await assert.rejects(b.run('botWin',{...win,id:'b'.repeat(32),side:'w'}),{status:400});
-    assert.equal((await a.run('inbox')).activeSkin,'flat');
-    assert.deepEqual((await a.run('inbox')).ownedSkins,['flat','classic']);
+    assert.equal((await a.run('inbox')).activeSkin,'classic');
+    assert.deepEqual((await a.run('inbox')).ownedSkins,['classic']);
     await assert.rejects(a.run('buySkin',{skin:'standard',price:0}),{status:409});
+    await assert.rejects(a.run('buySkin',{skin:'flat',price:0}),{status:409});
+    await assert.rejects(a.run('equipSkin',{skin:'flat'}),{status:403});
     await assert.rejects(a.run('equipSkin',{skin:'standard'}),{status:403});
     await assert.rejects(a.run('buySkin',{skin:'fake'}),{status:404});
     db.prepare('INSERT INTO coin_rewards VALUES(?,?,?)').run('shop-test','alice',40);
@@ -74,6 +76,11 @@ export async function scenarios(Database, repository) {
     db.close();open();
     assert.equal((await a.run('inbox')).balance,10);
     assert.equal((await a.run('inbox')).activeSkin,'standard');
+    db.prepare('INSERT INTO coin_rewards VALUES(?,?,?)').run('shop-flat-test','alice',30);
+    assert.equal((await a.run('buySkin',{skin:'flat'})).balance,10);
+    assert.equal((await a.run('buySkin',{skin:'flat'})).activeSkin,'flat');
+    assert.equal((await a.run('inbox')).balance,10);
+    assert.equal((await a.run('equipSkin',{skin:'standard'})).activeSkin,'standard');
     const old=a.cookies.wc;
     await a.run('logout');
     assert.equal((await handle({action:'state'},{cookies:{...a.cookies,wc:old}})).name,undefined);

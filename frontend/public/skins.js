@@ -1,10 +1,10 @@
 // Shared catalog. Prices are enforced by the server.
 export const skins = Object.freeze([
-  Object.freeze({id:'flat', title:'Wchess Flat', price:0}),
+  Object.freeze({id:'flat', title:'Wchess Flat', price:30}),
   Object.freeze({id:'standard', title:'Wchess Deluxe', price:50}),
   Object.freeze({id:'classic', title:'Wchess Classic', price:0})
 ]);
-export const defaultSkin = 'flat';
+export const defaultSkin = 'classic';
 
 // Original flat vector set: chamfered plinth, distinct geometric silhouettes.
 export function flatPiece(type, side) {
