@@ -1,14 +1,10 @@
 import { Database } from 'bun:sqlite';
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { path } from './database.js';
+import { dirname, join } from 'node:path';
+import { prepareStorage, snapshot } from './storage.js';
 
-const db = new Database(path, {readonly:true});
-const target = resolve('backups', 'wchess-' + Date.now() + '.sqlite');
-mkdirSync('backups', {recursive:true});
-db.prepare('VACUUM INTO ?').run(target);
-db.close();
-const copy = new Database(target, {readonly:true});
-if (copy.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw Error('Ошибка проверки копии');
-copy.close();
+if (process.env.TURSO_DATABASE_URL || process.env.TURSO_AUTH_TOKEN)
+  throw Error('Use Turso backups for remote storage');
+const source = prepareStorage(Database);
+const target = join(dirname(source), 'backups', 'wchess-' + Date.now() + '.sqlite');
+snapshot(Database, source, target);
 console.log(target);

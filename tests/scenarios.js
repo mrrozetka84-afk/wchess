@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { storagePlan, prepareStorage, snapshot } from '../backend/storage.js';
 import { openDatabase } from '../backend/database.js';
 import { service } from '../backend/service.js';
 import { preview, toggleMove } from '../frontend/public/move-editor.js';
@@ -32,7 +33,8 @@ function editorScenarios(){
 export async function scenarios(Database, repository) {
   editorScenarios();
   const temp=mkdtempSync(join(tmpdir(),'wchess-test-'));
-  const path=join(temp,'test.sqlite');
+  const first=join(temp,'release1'),second=join(temp,'release2'),home=join(temp,'home');
+  let path=join(first,'data','wchess.sqlite');
   let db, handle;
   function open(){
     db=openDatabase(Database,path);
@@ -97,7 +99,23 @@ export async function scenarios(Database, repository) {
     assert.equal((await a.run('equipSkin',{skin:'classic'})).balance,10);
     assert.equal((await a.run('equipSkin',{skin:'standard'})).activeSkin,'standard');
     await assert.rejects(b.run('equipSkin',{skin:'standard'}),{status:403});
-    db.close();open();
+    // Transfer a live legacy database (including WAL), then deploy from a clean directory.
+    const renderEnv={RENDER_SERVICE_TYPE:'web'};
+    const disk=join(first,'data');
+    assert.throws(()=>storagePlan(renderEnv,{cwd:first,disk:join(temp,'missing')}),/TURSO_DATABASE_URL/);
+    assert.throws(()=>storagePlan({...renderEnv,DB_PATH:join(temp,'test.sqlite')},{cwd:first,disk}),/DB_PATH/);
+    assert.equal(storagePlan(renderEnv,{cwd:second,disk}).file,join(disk,'wchess-v2.sqlite'));
+    assert.equal(storagePlan({...renderEnv,DB_PATH:path},{cwd:second,disk}).file,path);
+    const plan=storagePlan({DB_PATH:'./data/wchess.sqlite'},{cwd:first,home});
+    assert.equal(plan.from,path);
+    const migrated=prepareStorage(Database,plan);
+    assert.equal(migrated,join(home,'.wchess','wchess.sqlite'));
+    db.close();
+    path=prepareStorage(Database,storagePlan({},{cwd:second,home}));
+    assert.equal(path,migrated);
+    assert.throws(()=>snapshot(Database,plan.from,path),{code:'EEXIST'});
+    open();
+    assert.equal((await a.run('inbox')).name,'alice');
     assert.equal((await a.run('inbox')).balance,10);
     assert.equal((await a.run('inbox')).activeSkin,'standard');
     db.prepare('INSERT INTO coin_rewards VALUES(?,?,?)').run('shop-flat-test','alice',30);
@@ -203,6 +221,12 @@ export async function scenarios(Database, repository) {
     await a.run('challenge',{peer:'carol'});
     assert.ok((await c.run('duel',{peer:'alice'})).game.duel);
     db.exec('UPDATE sessions SET expires=0');
+    assert.equal((await a.run('state')).name,undefined);
+    assert.equal((await a.run('login',{name:'Alice',password})).name,'alice');
+    assert.equal((await a.run('inbox')).activeSkin,'standard');
+    assert.ok((await a.run('inbox')).ownedSkins.includes('flat'));
+    await a.run('logout');
+    db.close();open();
     assert.equal((await a.run('state')).name,undefined);
     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);

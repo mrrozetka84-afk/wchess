@@ -3,8 +3,10 @@ import { Database } from 'bun:sqlite';
 import { repository } from '../backend/repository.js';
 import { openDatabase } from '../backend/database.js';
 import { createApp } from '../backend/server.js';
+import { persistence } from './persistence.js';
 import { scenarios } from './scenarios.js';
 
+test('Remote profiles survive replacement and reject stale writes',()=>persistence(Database,repository),60000);
 test('SQLite storage, gameplay and persistence',()=>scenarios(Database,repository),60000);
 test('Bun serves Astro and API on one origin',async()=>{
  const db=openDatabase(Database,':memory:');

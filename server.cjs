@@ -8,7 +8,8 @@ function step(args) {
   if(r.error) throw r.error;
   if(r.status !== 0) process.exit(r.status || 1);
 }
-if (!existsSync(join(cwd,'node_modules','elysia'))) step(['install','--production']);
+if (!existsSync(join(cwd,'node_modules','elysia')) ||
+    (process.env.TURSO_DATABASE_URL && !existsSync(join(cwd,'node_modules','@libsql','client')))) step(['install','--production']);
 if (!existsSync(join(cwd,'frontend','dist','index.html'))) step(['run','build']);
 const child = spawn('bun',['backend/server.js'],{cwd,stdio:'inherit'});
 child.on('error', e => {console.error(e); process.exitCode=1;});

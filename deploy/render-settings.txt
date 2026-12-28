@@ -8,5 +8,10 @@ PORT: Render automatically provides PORT (usually 10000).
 Bind: 0.0.0.0 automatically on Render.
 Public domain: retain the existing Custom Domains settings.
 ORIGIN: existing value is honored; if empty, the service detects its HTTPS host.
-DB_PATH: optional path in the persistent disk; /var/data/wchess-v2.sqlite if /var/data is mounted.
+Render Free: set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for a private Turso libSQL database.
+Save only, then manually deploy the latest commit. Keep these variables across releases.
+Check /api/health for {"ok":true,"storage":"turso"}. Use one instance per database.
+Paid disk alternative: mount /var/data or set WCHESS_VOLUME to a custom mount.
+DB_PATH: optional absolute path within that disk. Defaults to /var/data/wchess-v2.sqlite.
+No temporary SQLite fallback on Render. See README for the one-time import.
 No new service or DNS changes are required.

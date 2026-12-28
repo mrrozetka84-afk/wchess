@@ -4,6 +4,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './database.js';
+import { connectRemote, remoteService } from './remote.js';
+import { storagePlan, prepareStorage } from './storage.js';
 import { repository } from './repository.js';
 import { service } from './service.js';
 import { routes, pages } from '../frontend/public/routes.js';
@@ -13,8 +15,9 @@ const dist = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
 const config = deployment(process.env);
 const { port, hostname, publicOrigin } = config;
 
-export function createApp(db, directory=dist) {
-  const handle = service(db, repository(db), Number(process.env.SESSION_DAYS || 30));
+const makeHandler=db=>service(db,repository(db),Number(process.env.SESSION_DAYS || 30));
+export function createApp(db, directory=dist, remote=null) {
+  const handle = remote?.handle ?? makeHandler(db);
   const assets = new Map();
   function index(dir) {
    for(const entry of readdirSync(dir,{withFileTypes:true})) {
@@ -48,7 +51,11 @@ export function createApp(db, directory=dist) {
       set.status=500;return {error:'Ошибка сервера'};
     })
     .get('/api',()=>({version:1,routes:[...routes.keys()]}))
-    .get('/api/health',()=>({ok:db.prepare('SELECT 1 AS ok').get().ok===1}));
+    .get('/api/health',({set})=>{
+      const ok=remote ? remote.healthy() : db.prepare('SELECT 1 AS ok').get().ok===1;
+      if(!ok)set.status=503;
+      return {ok,storage:remote?'turso':'sqlite'};
+    });
 
   async function endpoint({request,body,set,server}) {
     const url = new URL(request.url);
@@ -95,15 +102,19 @@ export function createApp(db, directory=dist) {
 
 if(import.meta.main) {
   if(!existsSync(join(dist,'index.html'))) throw Error('Сначала выполни bun run build');
-  const db=openDatabase(Database);
-  const app=createApp(db).listen({hostname,port});
+  const client=await connectRemote(process.env);
+  const remote=client ? await remoteService(Database,client,makeHandler) : null;
+  const file=remote ? null : prepareStorage(Database,storagePlan(process.env));
+  const db=remote ? null : openDatabase(Database,file);
+  console.log('Wchess storage:',remote?'Turso':file);
+  const app=createApp(db,dist,remote).listen({hostname,port});
   console.log('Wchess · '+(publicOrigin || config.renderOrigin || 'http://localhost:'+port));
   let closing=false;
   async function close(){
     if(closing)return;
     closing=true;
     await app.stop();
-    db.close();
+    if(remote)await remote.close();else db.close();
   }
   process.on('SIGINT',close);
   process.on('SIGTERM',close);
