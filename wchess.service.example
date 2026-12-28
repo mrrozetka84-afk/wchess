@@ -1,0 +1,14 @@
+[Unit]
+Description=Wchess
+After=network.target
+[Service]
+User=wchess
+WorkingDirectory=/opt/wchess
+Environment=ORIGIN=https://chess.example.com
+Environment=DB=/var/lib/wchess/wchess.sqlite
+ExecStart=/usr/bin/node /opt/wchess/server.cjs
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
