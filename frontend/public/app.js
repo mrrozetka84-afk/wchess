@@ -1,0 +1,1699 @@
+import { ChessEngine } from './engine.js';
+import { endpoint, pages } from './routes.js';
+const engine=ChessEngine();
+const $=id=>document.getElementById(id);
+const names={multiplayer:'Multiplayer',sandbox:'Sandbox',friends:'Друзья',profile:'Profile'};
+const navButtons=document.querySelectorAll('[data-page]');
+const panel=document.querySelector('.page');
+const title=$('page-title'), single=$('singleplayer'), game=$('game'), boardEl=$('board');
+function squareFace(palette,rows){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=rows.length;
+ const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ rows.forEach((row,y)=>[...row].forEach((key,x)=>{ctx.fillStyle=palette[key];ctx.fillRect(x,y,1,1)}));
+ return canvas.toDataURL();
+}
+const cynAvatar=squareFace({
+  A:'#bfbab3',B:'#cbc8c2',C:'#dfdcd3',D:'#050605',E:'#141617',F:'#ead594',G:'#eccb78',H:'#dfe4e5',I:'#1e1f21'
+},[
+  'AAAAAAAA','AAAAAAAA','ABBCCCBA','ACCCCCCA','BCCDDDCB','DEFEEFED','CIGIIGIC','CCHHHHCC'
+]);
+const gracifyAvatar=squareFace({
+  A:'#eff4fc',B:'#2b72cb',C:'#d9e0f9',D:'#4779f2',E:'#4491ea',F:'#fcfafb',G:'#f4b99b',
+  H:'#97a6e5',I:'#6d7897',J:'#9499e0',K:'#0a7fda',L:'#d78370',M:'#bbc6f4',N:'#5e80d0',
+  O:'#0078cd',P:'#969ab5',Q:'#f8d1b1'
+},[
+  'AAABCAAA','DEEEDEED','CBFAFFBC','FFFAGAFF','FAHCGHCF','IJKGLKJI','MNOPPONM','GQQQQQQG'
+]);
+const allergiaAvatar=squareFace({
+  A:'#6e7c5c',B:'#929e79',C:'#7e8d68',D:'#74835f',E:'#899771',F:'#526044',
+  G:'#f0cbb2',H:'#606e50',I:'#46533a',J:'#f1f6ef',K:'#31422b',L:'#576548',
+  M:'#deaf93',N:'#fffefe',O:'#779364',P:'#fce1ce',Q:'#cb9e82',R:'#e6a19a'
+},[
+  'ABBCBBBA','BBBBBBBB','DBBEBEBD','CBBABFBC','CCGHCGCC','IJKGLKJI','MNOPPONM','QRPPPPRQ'
+]);
+const thebotaccountAvatar=squareFace({
+  A:'#d4aaa8',B:'#e3beb7',C:'#e8c9c3',D:'#c899a6',W:'#f7f1e7',E:'#e6d9d4',
+  F:'#ccb0aa',G:'#aa97a4',H:'#967583',I:'#eaded2',J:'#f0e2d4',K:'#d9b8ae',S:'#c4b5c5',
+  T:'#c8dce2',U:'#b08b9e'
+},[
+  'ABCAACBA','ADDDWWEA','ABBAABBA','ABCBBCBA','AHBDBHBA','AGHCDGHA','AISJJSIA','ABKKKKBA'
+]);
+
+const steveAvatar=squareFace({
+ A:'#24190f',B:'#36271a',C:'#473323',D:'#a8735b',E:'#b98269',F:'#94634e',
+ G:'#e6e1de',H:'#554284',I:'#603828',J:'#713e31',K:'#442619',L:'#8d593f'
+},['ABBBCCBA','AABBBBBA','AFDEEDFA','FDEEDDDD','DGHDFHGD','FDDIIDDF','LLKJJKLL','LFKKKKFL']);
+const akiAvatar=squareFace({
+ A:'#eb884e',B:'#ff9951',C:'#ffa66f',D:'#ffb5a4',E:'#ffac5c',F:'#ffa361',
+ G:'#e9da61',H:'#ffffff',I:'#100e0e',J:'#211419',K:'#c87868',L:'#f7e7cd',M:'#f7f7f7'
+},['AABCCCAA','ADEEEEDA','BBFFFFFC','GGGBBGGG','GHICCHIG','GJJCCJJG','GGGKKGGG','CCLMMLCC']);
+const wemmbuAvatar=squareFace({
+ A:'#3e0349',B:'#c3ab10',C:'#9100cc',D:'#df00f8',E:'#200326'
+},['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
+const ratings=[
+  {elo:1, strength:2400, name:'Aki',symbol:'A',avatar:akiAvatar},
+  {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
+  {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
+  {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
+  {elo:1600,name:'thebotaccount',symbol:'T',avatar:thebotaccountAvatar},
+  {elo:2000,name:'steve',symbol:'S',avatar:steveAvatar},
+  {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
+];
+const silhouette={
+  "p": "M39 19C30 19 24 24 24 32Q24 39 32 43L22.5 58Q21 62 25 62H53Q57 62 55.5 58L46 43Q54 39 54 32C54 24 48 19 39 19Z",
+  "r": "M16 70Q13 70 15 65L19 58V24Q19 22 21 22H27V27H34V22H44V27H51V22H57Q59 22 59 24V58L63 65Q65 70 62 70Z",
+  "n": "M17 70Q13 70 15 65L30 43H19Q15 43 15 39L15 34Q15 31 18 29L35 17L34 11Q34 9 36 10L43 15L44 10Q44 8 47 9C60 11 67 27 61 44L57 47L56 55L63 66Q65 70 61 70Z",
+  "b": "M18 71Q12 71 15 65L25 51L22 44Q21 41 23 37L37 10Q40 5 43 10L48 19Q49 21 47 24L40 39Q39 42 43 42Q45 42 46 39L51 28Q52 26 54 30L57 37Q59 41 57 45L54 51L64 66Q66 71 61 71Z",
+  "q": "M15 73Q10 73 13 67L28 45L22 39L12 19Q10 14 15 15L27 19L27 10Q27 5 31 8L39 16L47 8Q51 5 51 10L51 19L63 15Q68 14 66 19L56 39L50 45L65 67Q68 73 63 73Z",
+  "k": "M15 73Q11 73 13 68L28 47L22 42Q15 42 16 35Q10 31 13 24Q16 15 35 14L32 8Q31 5 34 5H44Q47 5 46 8L43 14Q62 15 65 24Q68 31 62 35Q63 42 56 42L50 47L65 68Q67 73 63 73Z"
+};
+const pieceImages={};
+let activeSkin='standard';
+try{if(localStorage.getItem('wchess.pieces')==='classic')activeSkin='classic'}catch{}
+function standardPiece(type,side){
+  const white=side==='w',edge=white?'#292933':'#111218',detail=white?'#48474e':'#c0c3ca';
+  const face=white?'#fffef9':'#41424a',shade=white?'#dddcd6':'#202127';
+  const line=d=>'<path d="'+d+'" stroke="'+detail+'" stroke-width="2.6" fill="none"/>';
+  const path=d=>'<path d="'+d+'"/>';
+  const dot=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+  const foot=path('M23 70Q17 73 15 81Q14 86 19 86H77Q82 86 81 81Q79 73 73 70Z')+line('M21 79H75');
+  const collar=path('M28 43Q23 44 26 50H70Q73 44 68 43Z');
+  const stem=path('M33 48Q34 61 24 70H72Q62 61 63 48Z');
+  let art;
+  switch(type){
+    case 'p':
+      art=path('M39 42A14 14 0 1 1 57 42Q68 48 65 54L59 55Q59 65 69 73Q76 78 74 85H22Q20 78 27 73Q37 65 37 55L31 54Q28 48 39 42Z')+line('M36 54H60M28 76H68');
+      break;
+    case 'r':
+      art=path('M20 15H32V25H42V15H54V25H64V15H76V34L66 43V62L73 70H23L30 62V43L20 34Z')+line('M24 34H72M31 43H65M31 62H65')+foot;
+      break;
+    case 'b':
+      art=stem+dot(48,13,6)+path('M48 18C36 25 23 37 33 46H63C73 37 60 25 48 18Z')+line('M57 25L46 37')+collar+foot;
+      break;
+    case 'q':
+      art=stem+path('M17 25L34 36L31 18L44 33L48 13L53 33L66 18L63 36L79 25L68 47H28Z')+
+        dot(17,24,4.5)+dot(31,17,4.5)+dot(48,12,4.5)+dot(66,17,4.5)+dot(79,24,4.5)+collar+foot;
+      break;
+    case 'k':
+      art=path('M44 28V18H37V11H44V5H52V11H59V18H52V28Z')+
+        path('M30 50C6 27 30 17 48 30C66 17 90 27 66 50L63 62L72 70H24L33 62Z')+
+        line('M48 31V43M30 48Q48 42 66 48M34 59Q48 55 62 59')+foot;
+      break;
+    case 'n':
+      art=path('M24 70C25 55 44 53 45 39L33 47L24 57Q20 59 13 51L19 37L30 24L28 11L41 18L48 10L50 19C70 23 79 42 74 70Z')+
+        line('M51 25Q68 33 66 57M29 47L22 49M45 39L48 34')+
+        '<circle cx="32" cy="31" r="2.7" fill="'+detail+'" stroke="none"/>'+foot;
+      break;
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="stone" x2="0" y2="100%"><stop stop-color="'+face+'"/><stop offset="1" stop-color="'+shade+'"/></linearGradient></defs><g stroke="'+edge+'" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" fill="url(#stone)">'+art+'</g></svg>';
+}
+function classicPiece(type,side){
+    const fill=side==='w'?'#f8f3cb':'#151515';
+    const stroke=side==='w'?'#253933':'#000000';
+    const art='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 78"><path d="'+silhouette[type]+'" fill="'+fill+'" stroke="'+stroke+'" stroke-opacity=".33" stroke-width=".75" stroke-linejoin="round"/></svg>';
+    return art;
+}
+function pieceSource(type,side,skin){
+  const key=skin+side+type;
+  if(!pieceImages[key]){
+    const svg=skin==='classic'?classicPiece(type,side):standardPiece(type,side);
+    pieceImages[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  }
+  return pieceImages[key];
+}
+function chessPiece(type,side,skin=activeSkin){
+  const img=document.createElement('img');
+  img.className='piece';img.alt='';img.draggable=false;
+  img.dataset.type=type;img.dataset.side=side;
+  img.src=pieceSource(type,side,skin);
+  return img;
+}
+function markSkin(){
+  for(const button of $('skin-list').querySelectorAll('button')){
+    const selected=button.dataset.skin===activeSkin;
+    button.setAttribute('aria-pressed',String(selected));
+    button.textContent=selected?'✓ Выбрано':'Выбрать';
+  }
+}
+for(const [skin,title] of [['standard','Стандарт'],['classic','Wchess Classic']]){
+  const card=document.createElement('article');
+  card.className='skin-card';
+  card.innerHTML='<h3>'+title+'</h3><div class="skin-preview"></div><footer><span>Бесплатно</span><button type="button" class="action"></button></footer>';
+  const preview=card.querySelector('.skin-preview'),button=card.querySelector('button');
+  for(const side of 'bw')for(const type of 'kqrbnp')preview.append(chessPiece(type,side,skin));
+  button.dataset.skin=skin;
+  button.setAttribute('aria-label','Выбрать набор '+title);
+  button.onclick=()=>{
+    activeSkin=skin;
+    try{localStorage.setItem('wchess.pieces',skin)}catch{}
+    for(const img of document.querySelectorAll('img.piece[data-type]')){
+      if(!img.closest('.skin-preview'))img.src=pieceSource(img.dataset.type,img.dataset.side,skin);
+    }
+    markSkin();
+  };
+  $('skin-list').append(card);
+}
+markSkin();
+const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
+let sideChoice='w',playerSide='w',selectedBot=null,position=null,legalMoves=[],selected=-1,lastMove=null,history=[],keys=[],result=null,pendingPromotion=null;
+let worker=null,timer=null,job=0;
+function cancelBot(){
+  job++;
+  clearTimeout(timer);timer=null;
+  if(worker){worker.terminate();worker=null;}
+}
+let training=false, lesson=null, report=null;
+const ruPiece={p:'пешка',n:'конь',b:'слон',r:'ладья',q:'ферзь',k:'король'};
+const taken={p:'пешку',n:'коня',b:'слона',r:'ладью',q:'ферзя'};
+function moveText(pos,m){
+ const pt=pos.board[m.from].toLowerCase();
+ const route=engine.square(m.from)+' → '+engine.square(m.to);
+ if(m.castle)return (m.castle==='k'?'короткая':'длинная')+' рокировка ('+route+')';
+ return ruPiece[pt]+' '+route+(m.promo?' = '+ruPiece[m.promo]:'');
+}
+function explain(pos,m){
+ const next=engine.make(pos,m),type=pos.board[m.from].toLowerCase();
+ const victim=m.ep?'p':pos.board[m.to]?.toLowerCase();
+ if(engine.check(next)&&!engine.legal(next).length)return 'Это мат.';
+ const notes=[];
+ if(m.castle)notes.push('Король уходит с центра, ладья входит в игру.');
+ if(victim)notes.push('Ход забирает '+taken[victim]+(m.ep?' на проходе':'')+'.');
+ if(m.promo)notes.push('Пешка превращается в новую фигуру.');
+ if(engine.check(next))notes.push('Шах. Соперник должен защитить короля.');
+ if(!notes.length&&engine.check(pos))notes.push('Этот ход снимает шах.');
+ if(!notes.length&&['n','b'].includes(type)&&[0,7].includes(m.from>>3))notes.push('Лёгкая фигура выходит с начальной позиции и освобождает место для рокировки.');
+ if(!notes.length&&[27,28,35,36].includes(m.to))notes.push('Фигура занимает одно из четырёх центральных полей.');
+ if(!notes.length&&type==='p')notes.push('Пешка берёт под контроль поля по диагонали впереди.');
+ return notes.join(' ');
+}
+function analyse(pos,moves){
+ const ranked=moves.map(m=>{
+  const n=engine.make(pos,m), replies=engine.legal(n);
+  let score=Infinity,reply=null;
+  if(!replies.length)score=engine.check(n)?100000:0;
+  else if(engine.insufficient(n)||n.half>=150)score=0;
+  else for(const r of replies){
+    const after=engine.make(n,r);
+    let value=engine.evaluate(after);
+    if(engine.check(after)&&!engine.legal(after).length)value=-100000;
+    if(value<score){score=value;reply=r}
+  }
+  return {m,score,reply};
+ }).sort((a,b)=>b.score-a.score);
+ return {pos,ranked,best:ranked[0]};
+}
+function reviewMove(pos,m,san){
+ const {best,ranked}=lesson;
+ const actual=ranked.find(x=>x.m===m),loss=best.score-actual.score;
+ const [grade,tone]=loss===0?['Лучший ход','good']:loss<45?['Хороший ход','good']:loss<110?['Неточность','warn']:loss<250?['Ошибка','bad']:['Зевок','bad'];
+ const n=engine.make(pos,m);
+ let text=moveText(pos,m)+'. '+explain(pos,m);
+ if(loss>=45&&actual.reply){
+   const r=actual.reply,victim=r.ep?'p':n.board[r.to]?.toLowerCase();
+   if(actual.score===-100000)text+=' Соперник может поставить мат ходом '+engine.notation(n,r)+'.';
+   else if(victim)text+=' Соперник может взять '+taken[victim]+' ходом '+engine.notation(n,r)+'.';
+   else text+=' Сильный ответ — '+moveText(n,r)+'.';
+ }
+ if(loss>0)text+=' Лучше было сыграть '+moveText(pos,best.m)+'.';
+ if(selectedBot.avatar===wemmbuAvatar){
+   const rating=loss===0?'Best move':loss<45?'Good move':loss<110?'Inaccuracy':loss<250?'Mistake':'Blunder';
+   const enText=loss===0?'That was my first pick too.': 'Compare that with '+engine.notation(pos,best.m,legalMoves)+'.'+(actual.reply?' Watch out for '+engine.notation(n,actual.reply,engine.legal(n))+'.':'');
+   return {enGrade:san+' - '+rating,enText,tone};
+ }
+ return {grade:san+' · '+grade,tone,text};
+}
+const akiSounds=['meow','meow~','meoow','meow meow','mew'];
+const akiLines=[...new Set([...akiSounds,...akiSounds.flatMap(a=>akiSounds.map(b=>a+' '+b))])];
+// Each phrase pool keeps its own shuffled order across rematches.
+const dialogueDecks=new WeakMap(),lastLines=new WeakMap();
+function nextLine(pool,previous){
+ let deck=dialogueDecks.get(pool);
+ if(!deck?.length){
+   deck=pool.slice();
+   for(let i=deck.length-1;i>0;i--){
+     const j=Math.floor(Math.random()*(i+1));
+     [deck[i],deck[j]]=[deck[j],deck[i]];
+   }
+   dialogueDecks.set(pool,deck);
+ }
+ if(deck.length>1&&deck.at(-1)===(previous??lastLines.get(pool)))deck.unshift(deck.pop());
+ const line=deck.pop();
+ lastLines.set(pool,line);
+ return line;
+}
+function akiLine(previous){return nextLine(akiLines,previous)}
+function refreshLesson(){
+  if(result&&position.turn===playerSide)report=null;
+ if(!training||result||position.turn!==playerSide)lesson=null;
+ else if(lesson?.pos!==position)lesson=analyse(position,legalMoves);
+ const tip=lesson?.best?.m;
+ $('coach').hidden=!training||(!report&&!tip);
+ $('review').hidden=!training||!report;
+ $('advice').hidden=!tip||!!pendingPromotion;
+ $('grade').textContent=report?.grade||'';
+ $('grade').dataset.tone=report?.tone||'';
+ if(selectedBot?.avatar===wemmbuAvatar){
+   $('grade').textContent=report?(report.enGrade||history.at(-1)):'';
+   $('comment').textContent=report?(report.enText||(result?.kind==='draw'?'Draw.':'Checkmate.')):'';
+   $('speaker').textContent=tip?'Hint':'';
+   $('suggestion').textContent=tip?'Try '+engine.notation(position,tip,legalMoves)+' ('+engine.square(tip.from)+' to '+engine.square(tip.to)+').':'';
+   return;
+ }
+ if(selectedBot?.avatar===akiAvatar){
+   $('comment').textContent=training&&report?(report.meow??=akiLine()):'';
+   $('speaker').textContent=tip?'Подсказка':'';
+   $('suggestion').textContent=tip?(lesson.meow??=akiLine(report?.meow)):'';
+   return;
+ }
+ $('comment').textContent=report?.text||'';
+ $('speaker').textContent=tip?'Подсказка':'';
+ $('suggestion').textContent=tip?moveText(position,tip)+'. '+explain(position,tip):'';
+}
+const evalVisible={training:true,duel:false};
+let evalCache=null;
+function positionReading(){
+  const end=result||(!legalMoves.length?engine.outcome(position,keys):null);
+  if(end){
+    if(end.kind==='draw')return {percent:50,value:'0.0',detail:'Ничья'};
+    return {percent:end.winner==='w'?100:0,value:end.kind==='mate'?'Мат':'1–0',detail:(end.winner==='w'?'Победа белых':'Победа чёрных')};
+  }
+  const fingerprint=engine.key(position)+' '+position.half;
+  if(evalCache?.fingerprint===fingerprint)return evalCache.reading;
+  const score=fingerprint===engine.key(engine.initial())+' 0'?0:
+    (lesson?.pos===position?lesson:analyse(position,legalMoves)).best.score*(position.turn==='w'?1:-1);
+  const mate=Math.abs(score)>=99000;
+  const points=Math.round(score/10)/10;
+  const side=score>0?'белых':'чёрных';
+  const percent=mate?(score>0?99:1):50+47*Math.tanh(points/6);
+  const value=mate?'M1':(points>0?'+':'')+points.toFixed(1);
+  const detail=mate?'Мат в один ход у '+side:points===0?'Равная позиция':'Перевес '+side+' · '+Math.abs(points).toFixed(1)+' в пешках';
+  const reading={percent,value,detail};evalCache={fingerprint,reading};return reading;
+}
+function showEvaluation(){if(online){$('evaluation').hidden=true;return}
+  const enabled=evalVisible[training?'training':'duel'];
+  const track=$('evaluation'),label=$('eval-value');
+  $('eval-switch').setAttribute('aria-pressed',String(enabled));track.hidden=!enabled;
+  if(!enabled)return;
+  const {percent,value,detail}=positionReading();
+  const dark=percent<50,reverse=playerSide==='b';
+  track.classList.toggle('reverse',reverse);
+  $('eval-fill').style.height=percent+'%';
+  label.classList.toggle('upper',dark!==reverse);
+  label.classList.toggle('dark',dark);
+  label.textContent=result?.kind==='resign'&&dark?'0–1':value;
+  track.title=detail+' · Плюс за белых, минус за чёрных';
+  track.setAttribute('aria-valuenow',String(Math.round(percent)));
+  track.setAttribute('aria-valuetext',detail);
+}
+$('eval-switch').onclick=()=>{
+  const mode=training?'training':'duel';
+  evalVisible[mode]=!evalVisible[mode];showEvaluation();
+};
+function setMode(on){
+ training=on;report=null;lesson=null;
+ $('learn').setAttribute('aria-pressed',String(on));
+ $('duel').setAttribute('aria-pressed',String(!on));
+ if(position&&!game.hidden)render();
+}
+$('learn').onclick=()=>{if(!training)setMode(true)};
+$('duel').onclick=()=>{if(training)setMode(false)};
+
+const freeBoard=$('free-board'), tools=new Map(), past=[], future=[];
+let squares=Array(64).fill(null), brush='move', origin=-1, flipped=false, dragging=null;
+let freeTurn='w',freeRights='KQkq',freeEp=-1,freePending=null;
+function freeState(){return {board:squares,turn:freeTurn,rights:freeRights,ep:freeEp,half:0,full:1}}
+function freeKings(board){return ['k','K'].every(k=>board.includes(k)&&board.indexOf(k)===board.lastIndexOf(k))}
+function edit(next,m=null,state=null){
+  const before=freeState();origin=-1;freePending=null;
+  const changed=next.some((p,i)=>p!==squares[i]);
+  if(changed||state){
+    past.push(before);if(past.length>200)past.shift();
+    squares=next;future.length=0;freeEp=state?.ep??-1;freeRights=state?.rights??'KQkq';
+    freeTurn=state?.turn??freeTurn;
+    if(!state&&freeKings(next)){
+      const probe=freeState();
+      if(engine.check(probe,'w')!==engine.check(probe,'b'))freeTurn=engine.check(probe,'w')?'w':'b';
+    }
+  }
+  drawFree(changed||!!state,before,changed?m:null);
+}
+function put(i,p,from=-1,promo=null){
+  if(from===i){origin=-1;drawFree();return}
+  if(from>=0&&p){
+    const side=engine.color(p),s={...freeState(),turn:side};
+    if(p.toLowerCase()==='p'&&(i>>3)===(side==='w'?0:7)&&!promo){
+      freePending={i,p,from};showFreePromo();return;
+    }
+    const move=freeKings(squares)?engine.legal(s).find(x=>x.from===from&&(x.to===i||x.castle&&rookSquare(x)===i)&&x.promo===(promo||undefined)):null;
+    const action=move||{from,to:i,promo};
+    const after=engine.make(s,action);
+    edit(after.board,action,after);return;
+  }
+  const next=squares.slice();next[i]=p;edit(next,{from:-1,to:i});
+}
+function showFreePromo(){
+  const box=$('free-promo');box.hidden=!freePending;
+  if(!freePending){box.replaceChildren();return}
+  const choice=freePending,{i,p,from}=choice;
+  const title=document.createElement('strong');title.textContent='Превращение на '+engine.square(i);
+  const row=document.createElement('div');row.className='choices';
+  for(const type of ['q','r','b','n']){
+    const button=document.createElement('button'),name=document.createElement('small');
+    name.textContent=ruPiece[type];button.append(chessPiece(type,engine.color(p)),name);
+    button.onclick=()=>{if(freePending===choice)put(i,p,from,type)};row.append(button);
+  }
+  const cancel=document.createElement('button');cancel.className='cancel';cancel.textContent='Отмена';
+  cancel.onclick=()=>{freePending=null;showFreePromo()};
+  box.replaceChildren(title,row,cancel);row.children[0].focus?.();
+}
+$('free-promo').onkeydown=e=>{if(e.key==='Escape'){freePending=null;showFreePromo()}};
+function freeReport(){
+  const pos=freeState(),kings=freeKings(squares),opposite=engine.opposite(freeTurn);
+  const valid=kings&&!engine.check(pos,opposite);
+  const end=valid?engine.outcome(pos):null;
+  const checked=valid&&engine.check(pos);
+  const label=$('free-verdict');
+  label.dataset.state=end?.kind||(checked?'check':'');
+  label.textContent=!kings?'Для проверки нужен один король каждого цвета':!valid?'Под шахом король другой стороны':
+    end?.kind==='mate'?'Мат · Победа '+(end.winner==='w'?'белых':'чёрных'):
+    end?.kind==='draw'?(end.reason==='Пат'?'Пат · Ничья':'Ничья · '+end.reason):checked?'Шах '+(freeTurn==='w'?'белым':'чёрным'):'Свободная расстановка';
+  $('free-turn').textContent=freeTurn==='w'?'Ход белых ⇄':'Ход чёрных ⇄';
+  $('free-turn').title='Сменить очередь хода';
+  return {pos,valid,end,checked};
+}
+$('free-turn').onclick=()=>edit(squares,null,{...freeState(),turn:engine.opposite(freeTurn),ep:-1});
+function freeClick(i){
+  if(brush==='erase')return put(i,null);
+  if(brush!=='move')return put(i,brush);
+  if(origin<0){if(squares[i])origin=i;drawFree();return}
+  put(i,squares[origin],origin);
+}
+function tool(key){brush=key;origin=-1;drawFree()}
+function dragSource(node,p,from){
+  node.draggable=true;
+  node.ondragstart=e=>{dragging={p,from};e.dataTransfer.setData('text/plain',p);e.dataTransfer.effectAllowed=from<0?'copy':'move'};
+  node.ondragend=()=>{dragging=null};
+}
+function drawFree(animate=false,before=null,m=null){
+  freePending=null;showFreePromo();
+  const {pos,valid,end,checked}=freeReport();
+  const cells=[];
+  for(let view=0;view<64;view++){
+    const i=flipped?63-view:view,p=squares[i],sq=engine.square(i),b=document.createElement('button');
+    b.type='button';b.className='square '+(((i>>3)+i%8)%2?'dark':'light')+(i===origin?' selected':'');
+    b.setAttribute('aria-label',sq+(p?' '+(engine.color(p)==='w'?'Белые':'Чёрные')+' · '+ruPiece[p.toLowerCase()]:''));
+    if(p?.toLowerCase()==='k'){
+      const side=engine.color(p);
+      if(checked&&side===freeTurn)b.classList.add('checked');
+      if(end)b.classList.add(end.kind==='draw'?'tied':side===end.winner?'victor':'fallen');
+    }
+    if(p){b.append(chessPiece(p.toLowerCase(),engine.color(p)));dragSource(b,p,i)}
+    for(const [kind,text] of [['rank',view%8===0?sq[1]:''],['file',view>=56?sq[0]:'']]){
+      if(text){const mark=document.createElement('span');mark.className='coord '+kind;mark.textContent=text;b.append(mark)}
+    }
+    b.onclick=e=>{freeClick(i);if(e.detail===0)freeBoard.children[view].focus()};
+    b.oncontextmenu=e=>{e.preventDefault();put(i,null)};
+    b.ondragover=e=>{if(dragging){e.preventDefault();b.classList.add('drop-here')}};
+    b.ondragleave=()=>b.classList.remove('drop-here');
+    b.ondrop=e=>{e.preventDefault();if(!dragging)return;const {p,from}=dragging;dragging=null;put(i,p,from)};
+    cells.push(b);
+  }
+  freeBoard.replaceChildren(...cells);
+  if(animate)paintEffects(before,m,pos,end,freeBoard,$('free-fx'),i=>flipped?63-i:i,true,valid);
+  for(const [key,b] of tools)b.setAttribute('aria-pressed',String(key===brush));
+  $('free-undo').disabled=!past.length;$('free-redo').disabled=!future.length;
+  $('free-help').textContent=brush==='erase'?'Нажми на фигуру, чтобы убрать её.':brush==='move'?
+    (origin<0?'Выбери фигуру в палитре или перетащи её на доску. Правая кнопка мыши убирает фигуру.':'Выбери поле назначения. Повторный клик снимает выделение.'):
+    'Нажимай на клетки, чтобы ставить фигуры. Правая кнопка мыши убирает фигуру.';
+}
+for(const p of 'KQRBNPkqrbnp'){
+  const b=document.createElement('button'),color=engine.color(p);
+  b.type='button';b.title=(color==='w'?'Белые':'Чёрные')+' · '+ruPiece[p.toLowerCase()];
+  b.setAttribute('aria-label',b.title);b.append(chessPiece(p.toLowerCase(),color));b.onclick=()=>tool(p);
+  dragSource(b,p,-1);tools.set(p,b);$(color==='w'?'free-white':'free-black').append(b);
+}
+for(const key of ['move','erase']){const b=$(key+'-tool');tools.set(key,b);b.onclick=()=>tool(key)}
+function restoreFree(from,to){
+  if(!from.length)return;to.push(freeState());const state=from.pop();squares=state.board;freeTurn=state.turn;freeRights=state.rights;freeEp=state.ep;origin=-1;drawFree(true);
+}
+$('free-undo').onclick=()=>restoreFree(past,future);
+$('free-redo').onclick=()=>restoreFree(future,past);
+$('free-clear').onclick=()=>edit(Array(64).fill(null));
+$('free-start').onclick=()=>{brush='move';edit(engine.initial().board,null,engine.initial())};
+$('free-flip').onclick=()=>{flipped=!flipped;drawFree(true)};
+function showPage(page, push=true){
+  if(push && location.protocol!=='file:' && location.pathname!==pages[page])
+    window.history.pushState(null,'',pages[page]);
+  window.scrollTo(0,0);
+  stopClock();resetPlanner();
+  clearPlan();moveSending=false;
+  showcase(page==='home');
+  stopOnline();
+  if(page==='profile')page='multiplayer';
+  cancelBot();
+  game.hidden=true;
+  single.hidden=page!=='singleplayer';
+  $('shop').hidden=page!=='shop';
+  panel.hidden=page==='shop'||page==='home'||page==='singleplayer'||page==='sandbox';
+  if(page==='shop')checkInbox();
+  $('sandbox').hidden=page!=='sandbox';
+  if(page==='sandbox'){origin=-1;dragging=null;drawFree(true)}
+  if(page==='multiplayer'){panel.hidden=true;openLobby()}
+  if(page==='friends')openFriends();
+  title.textContent=names[page]||'';
+  navButtons.forEach(button=>{
+    if(button.dataset.page===page)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+}
+navButtons.forEach(button=>button.addEventListener('click',()=>showPage(button.dataset.page)));
+for(const bot of ratings){
+  const button=document.createElement('button');
+  button.type='button';button.className='bot-card';
+  button.classList.toggle('long-name',bot.name.length>9);
+  if(bot.avatar)button.classList.add('has-portrait');
+  button.innerHTML='<span class="bot-symbol" aria-hidden="true">'+(bot.avatar?'<img src="'+bot.avatar+'" alt="">':bot.symbol)+'</span><span class="bot-name">'+bot.name+'</span><span class="bot-elo">'+bot.elo+' <small>ELO</small></span><span class="bot-play">Играть</span>';
+  button.setAttribute('aria-label','Играть против '+bot.name+' ('+bot.elo+' ELO)');
+  button.addEventListener('click',()=>startGame(bot));
+  bot.thumbnail=button.querySelector('img');
+  button.style.setProperty('--delay',Math.min(7,$('bot-grid').childElementCount)*28+'ms');
+  $('bot-grid').append(button);
+}
+document.querySelectorAll('[data-side]').forEach(button=>button.addEventListener('click',()=>{
+  sideChoice=button.dataset.side;
+  document.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+}));
+// Columns follow the five difficulty levels, from CYN to steve.
+const lines={
+ hello:['Я уже запомнила, как ходит конь. Кажется.','Ну что, разыграем красивую партию?','Посмотрим, кому достанется центр.','Люблю партии, где всё решает один темп.','Хорошей партии. Посмотрим, какая получится позиция.'],
+ center:['Ой, мы уже в середине доски!','Так, в центре уже людно.','Пешка на @. Началась борьба за центр.','Пешка на @ меняет рисунок центра.','Пешка заняла @. Структура в центре уже намечается.'],
+ knight:['Конь прыгнул! Моя любимая фигура.','А вот и кавалерия на @.','Конь вышел на @. Начинаем развитие.','Конь на @. Теперь в игре ещё одна лёгкая фигура.','Конь развит на @. Дебют набирает темп.'],
+ bishop:['Слон пошёл гулять по диагонали.','Слон на @. Вот это размах!','Слон вышел на @.','Слон на @. Диагонали оживают.','Слон развит на @. Ещё одна фигура вступила в игру.'],
+ myCheck:['Шах! Я сама не ожидала.','Шах! Ну как тебе?','Мой ход с шахом.','Шах. На этот раз темп за мной.','Шах. Ход с форсированным ответом.'],
+ check:['Ой! Моему королю шах!','Эй, полегче с моим королём!','Шах моему королю. Вижу.','Шах. Тебе удалось навязать свой темп.','Шах принят. На этот ход придётся ответить сразу.'],
+ take:['Эй, верни мою фигуру!','Минус одна у меня. Запомню!','Ты берёшь % на @.','Моя потеря на @. Считаем дальше.','На @ ты забираешь %.'],
+ myTake:['Ура, я забрала %!','Забираю % на @.','Я беру % на @.','Забираю %. Теперь пересчитаем материал.','На @ я взял %.'],
+ exchange:['Погоди, а кто что забрал?','Око за око, фигура за фигуру.','Ответное взятие на @.','На @ последовало встречное взятие.','Размен на @ завершился ответным взятием.'],
+ queen:['Ой, мой ферзь! Я к нему привыкла…','Без ферзя? Ну ладно, ещё поиграем.','Ты забираешь моего ферзя. Это серьёзно.','Ферзь уходит с доски. Дорогая потеря.','Мой ферзь снят с доски. Позиция резко изменилась.'],
+ myQueen:['Я поймала ферзя?!','Вот это добыча! Ферзь!','Забираю твоего ферзя.','Теперь у тебя на ферзя меньше.','Я взял ферзя на @.'],
+ castle:['Две фигуры за один ход! Так можно!','Король переехал, ладья заступила на смену.','Рокировка. Король ушёл из центра.','Рокировка состоялась. Ладья в игре.','Рокировка меняет расположение короля и ладьи.'],
+ ep:['Пешка исчезла с соседней клетки!','Прямо на ходу поймали пешку.','Вот и взятие на проходе.','Взятие на проходе. Редкий момент.','Взятие на проходе изменило пешечную структуру.'],
+ promo:['Пешка доросла до фигуры!','На @ у нас пополнение!','Превращение на @. Новая фигура — $.','Пешка дошла до конца. На @ теперь $.','Превращение на @. На доске появляется $.'],
+ endgame:['Как же пусто стало на доске!','Похоже, мы добрались до финала.','Фигур осталось мало. Начинается эндшпиль.','Переходим в эндшпиль. Каждый темп на счету.','Ферзей нет, тяжёлых и лёгких фигур осталось мало. Эндшпиль.'],
+ quiet:['Я тут немного подумаю…','Интересно, что из этого выйдет.','Доска меняется с каждым ходом.','Последние ходы прошли без разменов.','Последние ходы прошли без взятий.'],
+ win:['Я поставила мат?! Ура!','Мат! Реванш?','Мат. Спасибо за игру!','Мат. На этот раз партия за мной.','Мат. Спасибо за партию.'],
+ lose:['Ой, я пропустила мат… Сыграем ещё?','Вот это концовка! Твоя победа.','Мат моему королю. Хорошая игра!','Красивый финал. Признаю поражение.','Мат. Поздравляю с победой.'],
+ draw:['Ничья! Значит, мы оба молодцы?','Поровну. Кто за реванш?','Ничья. Спасибо за игру.','Ничья. Интересная вышла борьба.','Партия завершилась вничью.'],
+ resign:['Уже всё? Давай ещё одну!','Принимаю сдачу. До реванша!','Спасибо за партию.','Принимаю сдачу. Ещё встретимся.','Сдача принята. Спасибо за игру.']
+};
+let chatter=[],said=new Map(),lastEvent='',silent=false,endingSeen=false;
+function displayTalk(){
+ const el=$('talk');
+ el.hidden=silent||!chatter.length;
+ $('mute-talk').textContent=silent?'Включить реплики':'Скрыть реплики';
+ $('mute-talk').setAttribute('aria-pressed',String(!silent));
+ el.replaceChildren(...chatter.map(item=>{
+   const line=document.createElement('p'),label=document.createElement('b');
+   label.textContent=item.label;
+   const words=document.createElement('span');words.textContent=item.text;
+   line.append(label,words);return line;
+ }));
+ el.classList.toggle('long-reply',chatter.some(item=>item.text.length>130));
+ el.scrollTop=0;
+}
+$('mute-talk').onclick=()=>{silent=!silent;displayTalk()};
+const gracifyComments={
+ center:['давай я тоже в центр, там разберёмся','а тебе обязательно весь центр занимать?','ладно, поле @ пока твоё',"а можно мне хотя бы одну клетку в центре?","ну всё, теперь освобождай место моему коню"],
+ knight:['я щас минуту буду смотреть, куда этот конь ходит','только давай без вилок, я тебя знаю','так, конь на @. где там у нас стрелки включаются?',"подожди, он с @ до меня достаёт?","вот для этого я и добавил стрелки"],
+ bishop:['а, я понял зачем ты пешку двигал','я этого слона через всю доску банально не вижу','и давно у тебя эта диагональ свободна?',"а я думал ты специально слона дома оставил","слона вижу. теперь главное через ход про него не забыть"],
+ check:['я же только что проверял, откуда шах','так, стоп. а короля куда?','щас, я тут один вариант не учёл',"я буквально секунду назад тут в безопасности был","а можно я сначала закончу то что начал?","ладно, планы на следующий ход отменяются"],
+ queen:['верни ферзя, я кнопку назад для чего добавлял','вот теперь я понимаю почему 800 эло слабее 400','ладно, давай для теста без ферзя',"кстати, насчёт кнопки отмены хода…","так, ферзя вычёркиваем. что там ещё было?"],
+ take:['а я думал там защищено','кстати, на @ у меня фигура была','а можно было её оставить?','так, минус фигура. продолжаем',"я пока твой ход планировал, свой просмотрел","а я как раз хотел оттуда уйти","ну всё, @ теперь твоё, доволен?"],
+ exchange:['ну мы по итогу просто поменялись','а смысл был, если ты всё равно забрал обратно?','ладно, так хотя бы поровну',"подожди, я щас посчитаю кому это выгодно","ну зато места на доске побольше стало"],
+ castle:['ты короля спрятал, а я туда полпартии шёл','ну да, я как раз с той стороны хотел зайти',"ладно, придётся всю стрелку заново рисовать","а можно вернуть короля туда где он был?"],
+ ep:['я сам это добавил и сам забыл как оно работает','а, взятие на проходе. я уже хотел баг исправлять',"вот щас реально выглядело как баг"],
+ promo:['а зачем тебе ещё одна фигура, тебе этих мало?','я эту пешку с самого начала видел. вопрос почему я ничего не сделал',"ладно, пешки тоже надо было считать","я думал до последнего ряда ещё клетка"],
+ endgame:['вот щас доска нормальная, ничего лишнего','кстати, а где все фигуры?',"щас узнаем умею ли я вообще играть королём"],
+ quiet:['а на @ зачем?','щас, я попробую угадать твой следующий ход','ладно, продолжай','а если я просто ничего с этим не сделаю?','так, это я видел. вроде','я бы щас в sandbox проверил одну вещь',"я щас это в planer mode нарисую","а можно посмотреть какой ход ты заранее поставил?","ладно, сделаем вид что я понял","я бы туда даже случайно не нажал","а я ровно этот ход и хотел проверить"],
+ lose:['ладно, 800 эло пока оставляем','давай ещё раз, я теперь понял как ты это делаешь',"я так понимаю скринить этот момент не обязательно?","а в прошлой версии я бы выиграл. наверное"],
+ draw:['мы ради этого столько ходили?','ладно, давай ещё одну',"кстати, давай считать что мы оба выиграли"],
+ pawn:["а эта пешка тебе потом назад не понадобится?","на одну клетку ближе к моим проблемам","я уже вижу как эта пешка через полпартии станет ферзём"],
+ rook:["о, ладья прогрузилась","так, всю эту линию теперь можно не рассматривать","а ей обязательно именно на @ стоять?"],
+ king:["а куда ты лично пошёл?","король вышел посмотреть что тут происходит","ну давай, я тоже могу королём ходить"],
+ queenMove:["мне щас на ферзя смотреть или ты специально отвлекаешь?","только давай без шаха в один ход","а вот теперь я бы сохранил партию"]
+};
+const cynComments={
+ center:['Центр занят. Абсолютный Решатель уже ищет обход.','Пешка на @. Начинаем застройку Меди-9?',"Центр занят. Придётся лезть через вентиляцию.","Четыре клетки. И всем нужны именно эти четыре."],
+ knight:['Прыжок на @. Эн бы поставил десятку за посадку.','Конь на @. Он ведь не умеет летать. Верно?',"Расчёт траектории… Сбой. Он повернул в воздухе.","Эн, смотри. Даже без крыльев."],
+ bishop:['Слон на @. Вижу лазерный прицел по диагонали.','Открытая диагональ. Ви бы это понравилось.',"Камера на @ видит сразу две диагонали. Неуютно.","Этот слон смотрит прямо в мой визор."],
+ check:['Шах. Нервный смешок. Где кнопка отмены?','Сигнал тревоги. Кто-то нашёл моего короля.',"Предупреждение на весь экран. Да, я вижу.","Испуганный вздох. Репетирую на случай настоящей опасности.","Король запрашивает эвакуацию. Опять."],
+ queen:['Ферзь потерян. Запрашиваю резервную копию.','Мой ферзь… Тесса, у нас небольшая проблема.',"И куда я теперь прикреплю корону?","Ошибка загрузки. Файл «ферзь» не найден."],
+ take:['На @ осталась лужица масла. Хи-хи.','Минус одна фигура. Отправляю дрона за запчастями.',"Запчасти с @ оставь мне, пожалуйста.","Маленький хлопок. И пустое место в списке экипажа.","Кажется, я слышала, как там что-то хрустнуло."],
+ exchange:['Обмен на @. Зато теперь у нас поровну металлолома.','Ответное взятие. А я уже хотела забрать детали.',"Две фигуры на одну клетку. Сборка не удалась.","Ты забираешь корпус, я забираю ядро. Договорились?"],
+ castle:['Король в бункере. На Меди-9 тоже так пробовали.','Рокировка. А дверь за королём закрыли?',"О, секретная комната. У Эллиотов тоже была такая.","Двери закрыты. А вентиляцию проверили?"],
+ ep:['Взятие на проходе. Даже Узи не нашла бы такую лазейку.',"Пешка уже прошла. А тень осталась. Хи-хи.","Узи, запиши это. Нам пригодится такой трюк."],
+ promo:['Обновление пешки установлено. Без моего разрешения.',"Пешка сменила оболочку. Знакомое чувство.","Новый корпус. Интересно, память сохранилась?"],
+ endgame:['Как тихо стало на Меди-9. Почти все фигуры исчезли.',"Отключаю лишние камеры. Осталось совсем немного целей.","Теперь слышно каждый шаг."],
+ quiet:['Ход на @. Записываю в журнал наблюдений.','Наклон головы. А зачем тебе поле @?','На @? Хи-хи. Теперь я вижу твой план.','Сканирую @… Следов Решателя пока нет.',"Не двигайся. Я делаю снимок позиции.","На @ мигает жёлтый крестик. Игнорируй.","Пауза для зловещей улыбки.","Эн сказал, что надо похвалить твой ход. Хвалю.","Любопытно. В симуляции ты выбрал другую клетку."],
+ lose:['Мат. Перезагрузка… Можно ещё одну партию?',"Мой король больше не отвечает. Неловкая пауза.","Запись партии сохранена. Эн, не открывай её."],
+ draw:['Ничья. Решатель вернул два одинаковых ответа.',"Вечный цикл. Можно я нажму «стоп»?","Одинаковый результат у обеих сторон. Подозрительно."],
+ pawn:["Дрон-рабочий прибыл на @.","Маленькие шаги. Большие амбиции.","Я тоже начинала с простых команд."],
+ rook:["Башня на @. Хорошее место для антенны.","Прямой коридор. Ви любит такие.","Закрываю шлюз на этой линии."],
+ king:["О, сам администратор вышел на @.","Король покинул укрытие. Помаши в камеру.","Осторожный шаг. Я почти поверила, что ты меня боишься."],
+ queenMove:["Слишком много прав доступа у одной фигуры.","Ферзь на @. Включаю все камеры.","Узи бы уже потянулась за рельсотроном."]
+};
+const allergiaKing='he blunders, THE KIING!';
+const allergiaComments={
+ center:['ALIEN GAMBIT!!!!','так это мой дебют верни','пешка в центре. +500 ауры'],
+ knight:['а конь с седлом или он сам','прыгает как в роблаксе','это паркур карта чтоли'],
+ bishop:['он через всю карту стреляет ало','а по прямой религия не позволяет?','у слона дальность прорисовки 32 чанка'],
+ check:[allergiaKing,'а можно я щас на спавн','КОРОЛЯ НЕ ТРОЖЬ он афк'],
+ queen:['блахастый не оценит','там у меня весь инвентарь был','а кип инвентори включён?'],
+ take:['купи деняк','ты хоть дроп подбери','я это в сундук положить не успел','минус один житель W'],
+ exchange:['обмен без доплаты только сегодня','трейд принят','я думал ты отменишь на последней секунде'],
+ castle:['домек'],
+ ep:['ты в воздух ударил а пешка где','админ тут хитбоксы сломаны'],
+ promo:['Слава Богу W🙏❤️','пешка прошла обби','всё донатер на сервере'],
+ endgame:['падём в майнкрафт луче','а куда все ливнули','нас тут на бедварс уже не хватит'],
+ lose:[allergiaKing],
+ draw:['падём в роблакс луче','победила дружба. а деняк кому'],
+ pawn:['мм прикольна','пешком до края карты','у неё спринт на кд?','а эта мелкая куда'],
+ rook:['а это чья постройка','ладья поехала без рельс','купи ей поворотники'],
+ king:['король вышел за хлебом','так он сам играет оказывается','главный админ зашёл'],
+ queenMove:['ну всё щас будет рейд','она в креативе?','а у ферзя есть хоть какойто кулдаун'],
+ quiet:['BRILLIANT!!','падём в майнкрафт луче','падём в роблакс луче','блахастый не оценит','мм прикольна','Слава Богу W🙏❤️','купи деняк','Ты сделал инверсивно-векторную эксплуатацию ортогональной диспропорции евклидовых дистанций между оптическим фокусом аватара и периферийными границами коллизионного параллелепипеда оппонента при позиционном градиенте рельефа','это ты щас сам придумал?','я отошёл на секунду уже лор поменялся']
+};
+const steveComments={
+ center:['Ровное место, лес рядом. Я бы тут дом поставил.','Первым делом занять центр. А я по привычке дерево ищу.','На @ хорошо бы факел поставить. Чтоб домой дорогу найти.'],
+ knight:['Помню, когда лошадей добавили. Я тогда полдня седло искал.','Через забор перемахнул. Надо было повыше делать.','Хороший конь. У меня такой в лодке застрял.'],
+ bishop:['По диагонали, говоришь? Я так ветки в шахте копал.','Слона за пешками не заметил. Со скелетами та же беда.','С @ далеко видно. Прям как с моей первой вышки.'],
+ check:['Тихо. Я этот звук помню. Сейчас рванёт.','Так, где у меня ведро воды…','Вот поэтому я всегда делаю второй выход.','А ведь хотел перед ночью дверь поставить.'],
+ queen:['Эх. Как с полным инвентарём алмазов в лаву.','Ладно. Начинал я и с деревянной кирки.','Хорошо хоть запасное железо дома оставил.'],
+ take:['Эх, я к ней уже привык.','Пять минут есть, чтобы вещи подобрать.','Вот так на минутку и отходишь печку проверить.','Запомню координаты. Потом вернусь.'],
+ exchange:['Ну, баш на баш. Житель бы ещё изумруд попросил.','Один тебе, один мне. Как с другом у верстака.','Ладно, по рукам.'],
+ castle:['Домик готов. Теперь бы крышу.','Я в первую ночь просто землёй застраивался.','А кровать внутри поставил?','Сразу видно, кто до темноты успел.'],
+ ep:['Ага, на проходе. Старый фокус.','Я так раньше из вагонетки на ходу выходил.'],
+ promo:['Вот и выросла. А ведь с деревянным мечом вышла.','Дошла всё-таки. Долгая дорога без спринта.','С обновкой. Теперь бы ещё на прочность зачаровать.'],
+ endgame:['Тихо стало. Как на сервере, когда все спать ушли.','Когда-то тут целая деревня была.','Ну вот, теперь и на слабом компе потянет.'],
+ lose:['Хорошая партия. Давно меня так красиво не запирали.','Ну, возрождаюсь. Надеюсь, кровать цела.','Эх. А ведь хардкорный мир был.'],
+ draw:['Ничья так ничья. Пойдём рыбачить?','Ну что, по хлебу и домой?','Солнце уже село, а мы всё тут.'],
+ pawn:['По блоку за раз. Я так до соседнего острова мост тянул.','Главное, шифт не отпускай.','Одна пешка. С одного саженца у меня целый лес вырос.','На @? Там у меня раньше огород был.'],
+ rook:['Прямо до упора. Люблю такие тоннели.','Отличная башня. Из булыжника?','Тут бы рельсы от края до края.'],
+ king:['Сам вышел? Уважаю.','Без брони далеко не ходи.','Я тоже раньше пешком ходил. Координаты на бумажке носил.'],
+ queenMove:['Быстрая какая. Я так только по льду на лодке ездил.','За такой и на элитрах не угонишься.','Так, ферзь на @. Запишу на табличке.'],
+ quiet:['Помню, мы ещё уголь по склонам искали.','Хм. Дай музыку дослушать, сейчас похожу.','На @ я бы сундук не оставил.','Постой. Это у меня в пещере звук был или у тебя?','Хорошо сидим. Только печка зря горит.','Я пока думал, зачем ты туда пошёл, стекло переплавилось.','Старые привычки. Всё проверяю, светло ли за спиной.','Хороший ход. Без суеты.']
+};
+const wemmbuComments={
+ center:["Okay, who gave you permission to build at spawn?","Eggchan, they're setting up at @.","You can have mid. I need height."],
+ knight:["Wait, that thing can jump my wall?","That's a wind charge. I know a wind charge when I see one.","How did you get a horse in here?"],
+ bishop:["Eggchan, get off that diagonal.","That bishop has had a clear shot this entire time?","I need a shield. Like, right now."],
+ check:["WHERE IS MY PEARL?","Eggchan, I need a totem. NOW.","Okay, so the bunker was a terrible idea.","Wait. How did you find me?"],
+ queen:["I just lost my entire kit in one hit.","Eggchan, tell me we have a spare queen.","I had a pearl lined up and everything."],
+ take:["You can keep the loot. I'm coming back for the mace.","Wait, did you just one-tap that?","I thought I had a totem in my offhand."],
+ exchange:["We both lost our gear. Who even won that fight?","You took the bait. I think.","Okay, we're both running back from spawn."],
+ castle:["So that's where your base is.","Eggchan, write down those coords.","You built a bunker. I built an orbital cannon."],
+ ep:["You hit me AFTER I pearled?","I'm watching that back in slow motion."],
+ promo:["That pawn just went from leather to full netherite.","Eggchan, how long was I gone?","You geared up on MY back rank?"],
+ endgame:["A hundred thousand players and this is who's left?","Okay, who's still online?","This is starting to feel like the last day of Unstable."],
+ lose:["I survived the Unstable SMP just to die on an eight by eight platform.","Eggchan, please tell me you weren't recording.","Okay, you got me. Run it back."],
+ draw:["We spent all that time gearing up for a draw?","Call it a truce. I'm keeping the mace."],
+ pawn:["You're bridging straight at me?","One more block and you're on my property.","There's no way I'm letting that pawn get geared."],
+ rook:["You put a cannon on @?","That file is a death trap now.","Eggchan, we need ходят the base."],
+ king:["You're walking out there with no armor?","Wait, you're fighting me yourself?","Your king's at @. That's all I needed."],
+ queenMove:["How is she already at @?","I'm getting chased across the entire server.","You brought your best gear for THIS?"],
+ quiet:["Hold on. Why that square?","Eggchan, are you seeing this?","I have a plan. I need about thirty more blocks.","You're acting like there's a trap at @.","I'm gonna need a lot more wind charges.","Whatever you do, don't look up."]
+};
+function say(event,m,victim){
+ const ply=history.length;
+ const comments=selectedBot.avatar===cynAvatar?cynComments:
+   selectedBot.avatar===gracifyAvatar?gracifyComments:
+   selectedBot.avatar===allergiaAvatar?allergiaComments:
+   selectedBot.avatar===wemmbuAvatar?wemmbuComments:
+   selectedBot.avatar===steveAvatar?steveComments:null;
+ if(!comments&&selectedBot.avatar!==akiAvatar&&!result&&
+    (said.has(event)&&ply-said.get(event)<(event==='quiet'?24:7)||event===lastEvent))return;
+ let text=comments
+   ? nextLine(comments[event],chatter.at(-1)?.text)
+   : selectedBot.avatar===akiAvatar
+   ? akiLine(chatter.at(-1)?.text)
+     : lines[event][selectedBot.elo/400-1];
+ if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||'фигуру').replace('$',ruPiece[m.promo]||'');
+ const label=Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1];
+ chatter=[{label,text}];
+ said.set(event,ply);
+ lastEvent=event;displayTalk();
+}
+function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
+function react(before,m,previous){
+ if(before.turn!==playerSide)return;
+ if(result)return say(result.kind==='draw'?'draw':'lose',m);
+ const piece=before.board[m.from].toLowerCase();
+ const victim=m.ep?'p':before.board[m.to]?.toLowerCase();
+ const ply=history.length;
+ let event;
+ if(selectedBot.avatar===allergiaAvatar&&m.castle)event='castle';
+ else if(selectedBot.avatar===allergiaAvatar&&engine.check(position))event='check';
+ else if(m.promo)event='promo';
+ else if(m.ep)event='ep';
+ else if(victim==='q')event='queen';
+ else if(engine.check(position))event='check';
+ else if(m.castle)event='castle';
+ else if(victim&&previous?.to===m.to&&history[ply-2]?.includes('x'))event='exchange';
+ else if(victim)event='take';
+ else if(!endingSeen&&!position.board.some(p=>p?.toLowerCase()==='q')&&position.board.filter(p=>p&&/[rbn]/i.test(p)).length<=4){event='endgame';endingSeen=true}
+ else if(ply<=14&&piece==='p'&&[27,28,35,36].includes(m.to))event='center';
+ else if(ply<=14&&[0,7].includes(m.from>>3)&&['n','b'].includes(piece))event=piece==='n'?'knight':'bishop';
+ else if(selectedBot.avatar===cynAvatar||selectedBot.avatar===gracifyAvatar||selectedBot.avatar===allergiaAvatar||selectedBot.avatar===wemmbuAvatar||selectedBot.avatar===steveAvatar)
+   event=({p:'pawn',r:'rook',k:'king',q:'queenMove'})[piece]||'quiet';
+ else if(ply%10===0&&!history.slice(-6).some(x=>x.includes('x')))event='quiet';
+ if(!event&&selectedBot.avatar===akiAvatar)event='quiet';
+ if(event)say(event,m,victim);
+}
+
+let botRound=null;
+const fileWallet=location.protocol==='file:';
+function showBalance(data){
+ const label=data.name||data.guest;
+ if(label){document.querySelector('.avatar').textContent=label[0].toUpperCase();document.querySelector('.username').textContent=label;}
+ if(!Number.isSafeInteger(data.balance))return;
+ document.querySelectorAll('[data-balance]').forEach(el=>el.textContent=data.balance);
+ $('wallet-info').textContent=fileWallet?'Баланс хранится в этом браузере.':
+   data.name?'Кошелёк игрока '+data.name:'Гостевой баланс привязан к этому браузеру.';
+}
+if(fileWallet){
+ try{showBalance({balance:Number(localStorage.getItem('wchess.coins'))})}catch{}
+}
+async function rewardWin(){
+ const round=botRound;
+ if(!round||round.pending||round.paid||online||!result||result.winner!==playerSide)return;
+ round.pending=true;
+ const win=result;
+ try{
+   let data;
+   if(fileWallet){
+     const balance=Number(localStorage.getItem('wchess.coins'))+10;
+     localStorage.setItem('wchess.coins',String(balance));
+     data={balance,reward:10};
+   }else{
+     const line=timeline.slice(1,history.length+1).map(({lastMove:m})=>
+       engine.square(m.from)+engine.square(m.to)+(m.promo||'-')).join('');
+     const body=JSON.stringify({action:'botWin',id:round.id,side:playerSide,line});
+     const send=()=>fetch(endpoint('botWin'),{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true,signal:AbortSignal.timeout(8000)});
+     const res=await send().catch(send);
+     if(!res.ok)throw Error();
+     data=await res.json();
+     if(!data.reward)throw Error();
+   }
+   round.paid=true;
+   win.reward='+'+data.reward+' Wcoin';
+   showBalance(data);
+ }catch{win.reward='Не удалось начислить Wcoin'}
+ finally{
+   round.pending=false;
+   if(result===win)$('reward').textContent=win.reward;
+ }
+}
+function startGame(bot,keepColor=false){
+  window.scrollTo(0,0);
+  if(!online)playerName.textContent=document.querySelector('.username').textContent;
+  botRound=online?null:{id:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
+  stopClock();resetPlanner();
+  clearPlan();moveSending=false;
+  cancelBot();$('board-fx').replaceChildren();selectedBot=bot;report=null;lesson=null;
+  if(!keepColor)playerSide=sideChoice==='random'?(Math.random()<.5?'w':'b'):sideChoice;
+  position=engine.initial();legalMoves=engine.legal(position);selected=-1;lastMove=null;history=[];keys=[engine.key(position)];result=null;pendingPromotion=null;
+  panel.hidden=true;single.hidden=true;game.hidden=false;
+  const botAvatar=$('bot-avatar');
+  botAvatar.textContent=bot.symbol;
+  botAvatar.classList.toggle('has-portrait',!!bot.avatar);
+  if(bot.avatar){
+    const portrait=document.createElement('img');
+    portrait.src=bot.avatar;portrait.alt='';
+    botAvatar.replaceChildren(portrait);
+  }
+  $('bot-label').textContent=bot.name;
+  $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
+  $('talk').lang=$('coach').lang=bot.avatar===wemmbuAvatar?'en':'ru';
+  $('talk-name').textContent=bot.name;resetTalk();
+  $('bot-rating').textContent=bot.elo+' ELO';
+  $('player-avatar').replaceChildren(chessPiece('k',playerSide));
+  $('player-color').textContent=playerSide==='w'?'Белые':'Чёрные';
+  timeline=[];
+  if(!online)saveFrame();
+  render();if(!online)startClock(3000);
+}
+function rookSquare(m){return m.from+(m.castle==='k'?3:-4)}
+function viewIndex(i){return playerSide==='w'?i:63-i}
+const gameSound=(()=>{
+  const button=$('sound-toggle'),key='wchess.sound';
+  let enabled=true,ctx,master,noise;
+  try{enabled=localStorage.getItem(key)!=='off'}catch{}
+  function update(){
+    button.setAttribute('aria-pressed',String(enabled));
+    button.title=enabled?'Выключить звук':'Включить звук';
+  }
+  function unlock(){
+    if(!enabled||ctx?.state==='running')return;
+    try{
+      if(!ctx){
+        const Audio=window.AudioContext||window.webkitAudioContext;
+        if(!Audio)return;
+        ctx=new Audio();
+        master=ctx.createGain();
+        master.gain.value=.45;
+        master.connect(ctx.destination);
+        noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.06),ctx.sampleRate);
+        const data=noise.getChannelData(0);
+        for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      }
+      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+    }catch{}
+  }
+  // Unlock from a user gesture, including before an asynchronous online match.
+  for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,unlock,true);
+  button.onclick=()=>{
+    enabled=!enabled;
+    update();
+    try{localStorage.setItem(key,enabled?'on':'off')}catch{}
+    if(enabled)unlock();
+    if(master)master.gain.setTargetAtTime(enabled ? .45 : 0,ctx.currentTime,.008);
+    if(enabled)play('preview');
+  };
+  update();
+  function play(kind,retry=true){
+    if(!enabled||!master||document.hidden)return;
+    if(ctx.state!=='running'){
+      if(retry&&(kind==='tick'||kind==='preview')){
+        setTimeout(()=>{if(kind==='preview'||clockActive)play(kind,false)},65);
+      }
+      return;
+    }
+    const now=ctx.currentTime;
+    function pulse(source,delay,length,volume){
+      const t=now+delay,g=ctx.createGain();
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(volume,t+.003);
+      g.gain.exponentialRampToValueAtTime(.0001,t+length);
+      source.connect(g);g.connect(master);
+      source.start(t);source.stop(t+length+.01);
+    }
+    function note(hz,delay=0,length=.25,volume=.23,end=hz){
+      const osc=ctx.createOscillator();
+      osc.frequency.setValueAtTime(hz,now+delay);
+      if(end!==hz)osc.frequency.exponentialRampToValueAtTime(end,now+delay+length*.4);
+      pulse(osc,delay,length,volume);
+    }
+    function knock(hz,delay=0){
+      const tap=ctx.createBufferSource();tap.buffer=noise;
+      pulse(tap,delay,.026,.13);
+      note(hz,delay,.135,.48,hz*.65);
+      note(hz*2.7,delay,.071,.18,hz*2.25);
+    }
+    function melody(notes,spacing=.095){
+      notes.forEach((hz,i)=>note(hz,i*spacing,.38,.22));
+    }
+    switch(kind){
+      case 'tick':note(660,0,.18,.27);note(1320,0,.08,.07);break;
+      case 'start':melody([880,1320],.07);break;
+      case 'preview':note(880);break;
+      case 'move':knock(335);break;
+      case 'capture':knock(450);knock(215,.049);break;
+      case 'castle':knock(295);knock(375,.11);break;
+      case 'promotion':melody([523,659,784,1047],.07);break;
+      case 'check':note(740,.115,.22);note(988,.19,.27);break;
+      case 'win':melody([523,659,784,1047],.125);break;
+      case 'loss':melody([494,392,330],.145);break;
+      case 'draw':melody([440,523,440],.13);break;
+    }
+  }
+  return play;
+})();
+function playEffects(before,m){
+  if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
+  else if(m&&before){
+    gameSound(m.promo?'promotion':m.castle?'castle':m.ep||before.board[m.to]?'capture':'move');
+    if(engine.check(position))gameSound('check');
+  }
+  paintEffects(before,m,position,result,boardEl,$('board-fx'),viewIndex,false,true);
+}
+function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,valid){
+  layer.replaceChildren();
+  const motion=!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cell=i=>boardEl.children[viewIndex(i)];
+  function effect(i,kind,tint){
+    const node=document.createElement('span'),v=viewIndex(i);
+    node.className='fx-cell '+kind;
+    node.style.left=(v%8)*12.5+'%';node.style.top=(v>>3)*12.5+'%';
+    if(tint)node.style.setProperty('--tint',tint);
+    layer.append(node);return node;
+  }
+  function slide(from,to){
+    const a=viewIndex(from),b=viewIndex(to),el=cell(to);
+    el.style.setProperty('--dx',(a%8-b%8)*100+'%');
+    el.style.setProperty('--dy',((a>>3)-(b>>3))*100+'%');
+    el.classList.add('arriving');
+  }
+  if(m&&motion){
+    if(m.from>=0)slide(m.from,m.to);
+    else if(position.board[m.to])cell(m.to).classList.add('placed');
+    if(m.castle)slide(rookSquare(m),(m.from+m.to)/2);
+    if(m.promo)cell(m.to).classList.add('promoted');
+    const lost=m.ep?(m.from&56)+m.to%8:m.to, victim=before.board[lost];
+    if(victim){
+      effect(lost,'fx-ghost').append(chessPiece(victim.toLowerCase(),engine.color(victim)));
+      effect(lost,'fx-ring','#f4e3ba');
+    }
+    if(m.castle||m.promo)effect(m.to,'fx-ring','#ffe39b');
+  }
+  if(!valid)return;
+  const check=engine.check(position);
+  if(!result&&check){
+    const i=position.board.indexOf(position.turn==='w'?'K':'k');
+    cell(i).classList.add('danger');
+    if(motion)effect(i,'fx-ring','#ff7567');
+    const alert=document.createElement('span');alert.className='fx-badge';alert.textContent='!';
+    effect(i,'','#bd403b').append(alert);
+  }
+  if(!result)return;
+  for(const color of ['w','b']){
+    const i=position.board.indexOf(color==='w'?'K':'k'),won=color===result.winner,draw=result.kind==='draw';
+    const base=effect(i,'',draw?'#516c88':won?'#f4d284':'#bd403b');
+    const badge=document.createElement('span');badge.className='fx-badge'+(won?' champion':'');
+    badge.textContent=draw?'½':won?'':result.kind==='mate'?'#':'×';base.append(badge);
+    if(motion){
+      cell(i).classList.add('finish');
+      effect(i,'fx-ring',draw?'#cee8ff':won?'#ffe39b':'#ff796b');
+      if(won)for(let j=0;j<12;j++){
+        const spark=document.createElement('i');spark.className='fx-spark';
+        spark.style.setProperty('--angle',j*30+'deg');base.append(spark);
+      }
+    }
+  }
+  if(motion){
+    const title=document.createElement('div'),detail=document.createElement('small');
+    title.className='fx-title';title.textContent=result.kind==='mate'?'Мат':result.kind==='draw'?(result.reason==='Пат'?'Пат':'Ничья'):'Сдача';
+    if(!free)detail.textContent=$('score').textContent+' · '+(result.kind==='draw'?'Ничья':result.winner===playerSide?'Твоя победа':'Победа '+selectedBot.name);
+    if(free)detail.textContent=result.kind==='draw'?'½–½':result.winner==='w'?'Победа белых':'Победа чёрных';
+    title.append(detail);layer.append(title);
+  }
+}
+const planLayer=$('plan-layer'),marks=new Map();
+let plannerOn=false,stroke=null;
+function setPlanner(on){
+  plannerOn=on;stroke=null;
+  planLayer.classList.toggle('active',on);
+  boardEl.inert=on;
+  $('planner-toggle').setAttribute('aria-pressed',String(on));
+  $('planner-help').hidden=!on;
+  drawMarks();
+}
+function resetPlanner(){marks.clear();setPlanner(false)}
+function markSquare(e){
+  const b=planLayer.getBoundingClientRect();
+  const x=Math.floor((e.clientX-b.left)*8/b.width),y=Math.floor((e.clientY-b.top)*8/b.height);
+  return x>=0&&x<8&&y>=0&&y<8?y*8+x:-1;
+}
+function drawMarks(){
+  planLayer.replaceChildren();
+  $('planner-clear').hidden=!marks.size;
+  function paint({from,to,color}){
+    if(to<0)return;
+    const x=from%8*100+50,y=(from>>3)*100+50;
+    const dx=(to%8-from%8)*100,dy=((to>>3)-(from>>3))*100;
+    const shape=document.createElementNS('http://www.w3.org/2000/svg',from===to?'circle':'path');
+    if(from===to){
+      shape.setAttribute('cx',x);shape.setAttribute('cy',y);shape.setAttribute('r',42);
+      shape.setAttribute('stroke',color);shape.setAttribute('stroke-width',9);
+      shape.setAttribute('fill','none');
+    }else{
+      const length=Math.hypot(dx,dy)-7,base=length-38;
+      shape.setAttribute('transform','translate('+x+' '+y+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')');
+      shape.setAttribute('d','M0 -9 H'+base+' V-26 L'+length+' 0 L'+base+' 26 V9 H0 Z');
+      shape.setAttribute('fill',color);
+    }
+    shape.setAttribute('opacity','.84');planLayer.append(shape);
+  }
+  marks.forEach(paint);if(stroke)paint(stroke);
+}
+$('planner-toggle').onclick=()=>{
+  if(clockActive||pendingPromotion||moveSending)return;
+  selected=-1;renderBoard();setPlanner(!plannerOn);
+};
+$('planner-clear').onclick=()=>{marks.clear();stroke=null;drawMarks()};
+planLayer.oncontextmenu=e=>e.preventDefault();
+planLayer.onpointerdown=e=>{
+  if(!plannerOn||stroke||![0,2].includes(e.button))return;
+  const from=markSquare(e);if(from<0)return;
+  e.preventDefault();planLayer.setPointerCapture(e.pointerId);
+  stroke={from,to:from,id:e.pointerId,color:e.shiftKey||e.button===2?'#ef4257':'#ffc04d'};
+  drawMarks();
+};
+planLayer.onpointermove=e=>{
+  if(stroke?.id!==e.pointerId)return;
+  const to=markSquare(e);if(to!==stroke.to){stroke.to=to;drawMarks()}
+};
+planLayer.onpointerup=e=>{
+  if(stroke?.id!==e.pointerId)return;
+  const to=markSquare(e),key=stroke.from+'-'+to;
+  if(to>=0){
+    if(marks.get(key)?.color===stroke.color)marks.delete(key);
+    else marks.set(key,{...stroke,to});
+  }
+  stroke=null;drawMarks();
+};
+planLayer.onlostpointercapture=planLayer.onpointercancel=e=>{
+  if(stroke?.id===e.pointerId){stroke=null;drawMarks()}
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&plannerOn){e.preventDefault();setPlanner(false)}
+});
+let clockTimer=null,clockActive=false;
+function stopClock(){
+  clearTimeout(clockTimer);clockActive=false;
+  $('round-clock').hidden=true;
+  $('planner-toggle').disabled=false;
+}
+function startClock(ms){
+  stopClock();
+  if(ms<=0||result)return;
+  const end=performance.now()+ms,clock=$('round-clock');
+  clockActive=true;clock.hidden=false;clock.replaceChildren();
+  $('planner-toggle').disabled=true;
+  function tick(){
+    const left=end-performance.now();
+    if(left<=0){
+      stopClock();renderStatus();gameSound('start');
+      if(!online&&position.turn!==playerSide)scheduleBot();
+      return;
+    }
+    const digit=Math.min(3,Math.ceil(left/1000));
+    if(clock.textContent!==String(digit)||!clock.firstElementChild){
+      const number=document.createElement('span');
+      number.textContent=String(digit);
+      clock.replaceChildren(number);
+      gameSound('tick');
+    }
+    $('game-status').textContent='До начала партии';
+    $('game-detail').textContent=playerSide==='w'?'Ты играешь белыми':'Ты играешь чёрными';
+    $('resign').disabled=true;
+    clockTimer=setTimeout(tick,Math.max(1,left-(digit-1)*1000));
+  }
+  tick();
+}
+let premove=null,moveSending=false;
+function planning(){
+  return !clockActive&&!result&&position.turn!==playerSide&&(online||history.length===timeline.length-1);
+}
+// The opponent can move a blocker or capture a piece on the target square.
+function futureMoves(from){
+  const piece=position.board[from];
+  if(engine.color(piece)!==playerSide)return [];
+  const moves=[],type=piece.toLowerCase(),r=from>>3,c=from%8;
+  const dir=playerSide==='w'?-1:1;
+  for(let to=0;to<64;to++){
+    if(from===to)continue;
+    const dr=(to>>3)-r,dc=to%8-c,x=Math.abs(dc),y=Math.abs(dr);
+    const m={from,to};
+    if(type==='p'){
+      if(!(dr===dir&&x<=1||!x&&dr===2*dir&&r===(dir<0?6:1)))continue;
+      if((to>>3)===0||(to>>3)===7)m.promo='q';
+    }else if(type==='n'){
+      if(x*y!==2)continue;
+    }else if(type==='k'){
+      if(x===2&&!y&&from===(dir<0?60:4)){
+        m.castle=dc>0?'k':'q';
+        if(!position.rights.includes(dir<0?m.castle.toUpperCase():m.castle))continue;
+      }else if(Math.max(x,y)>1)continue;
+    }else{
+      if(!(type!=='b'&&(!x||!y)||type!=='r'&&x===y))continue;
+      const step=Math.sign(dr)*8+Math.sign(dc);
+      let blocked=false;
+      for(let j=from+step;j!==to;j+=step){
+        if(engine.color(position.board[j])===playerSide){blocked=true;break}
+      }
+      if(blocked)continue;
+    }
+    moves.push(m);
+  }
+  return moves;
+}
+function clearPlan(){
+  premove=null;selected=-1;$('premove-cancel').hidden=true;
+}
+function cancelPlan(){
+  clearPlan();renderBoard();
+}
+$('premove-cancel').onclick=cancelPlan;
+boardEl.addEventListener('contextmenu',e=>{
+  if(planning()){e.preventDefault();cancelPlan()}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented&&!game.hidden&&planning())cancelPlan();
+});
+function planSquare(i){
+  const move=selected<0?null:futureMoves(selected).find(m=>m.to===i||(m.castle&&rookSquare(m)===i));
+  if(move){
+    premove={...move,ply:history.length,piece:position.board[selected]};
+    selected=-1;
+    const b=$('premove-cancel');b.hidden=false;
+    b.textContent='Предход '+engine.square(move.from)+' → '+engine.square(move.to)+(move.promo?'=Q':'')+'  × Отменить';
+  }else{
+    const next=i!==selected&&engine.color(position.board[i])===playerSide?i:-1;
+    clearPlan();selected=next;
+  }
+  renderBoard();
+}
+function resolvePlan(){
+  const p=premove;
+  clearPlan();
+  if(!p||result||position.turn!==playerSide||history.length!==p.ply+1||position.board[p.from]!==p.piece)return;
+  return legalMoves.find(m=>m.from===p.from&&m.to===p.to&&m.promo===p.promo);
+}
+function renderBoard(){
+  const choices=selected>=0&&planning()?futureMoves(selected):legalMoves;
+  const children=[],checked=engine.check(position)?position.board.indexOf(position.turn==='w'?'K':'k'):-1;
+  for(let view=0;view<64;view++){
+    const i=playerSide==='w'?view:63-view,r=i>>3,c=i%8,p=position.board[i],button=document.createElement('button');
+    button.type='button';button.className='square '+((r+c)%2?'dark':'light');
+    if(lastMove&&(i===lastMove.from||i===lastMove.to||lastMove.castle&&(i===rookSquare(lastMove)||i===(lastMove.from+lastMove.to)/2)||lastMove.ep&&i===(lastMove.from&56)+lastMove.to%8))button.classList.add('last');
+    button.disabled=!!result||!!pendingPromotion;
+    if(premove&&(i===premove.from||i===premove.to))button.classList.add('queued',i===premove.to?'queued-target':'queued-from');
+    if(selected>=0)for(const m of choices){
+      if(m.from!==selected)continue;
+      if(m.castle&&i===rookSquare(m))button.classList.add('partner');
+      if(m.to===i&&(m.ep||m.castle)){
+        button.classList.add(m.ep?'passant':'castling');
+        button.dataset.special=m.ep?'e.p.':m.castle==='k'?'O-O':'O-O-O';
+        button.title=m.ep?'Взятие на проходе':m.castle==='k'?'Короткая рокировка':'Длинная рокировка';
+      }
+    }
+    if(training&&lesson&&!pendingPromotion){
+      if(i===lesson.best.m.from)button.classList.add('tip-from');
+      if(i===lesson.best.m.to)button.classList.add('tip-to');
+    }
+    if(i===selected)button.classList.add('selected');
+    if(i===checked)button.classList.add('checked');
+    if(result&&p?.toLowerCase()==='k'){
+      if(result.kind==='draw')button.classList.add('tied');
+      else if(engine.color(p)===result.winner)button.classList.add('victor');
+      else if(result.kind==='mate')button.classList.add('fallen');
+    }
+    if(selected>=0&&choices.some(m=>m.from===selected&&m.to===i))button.classList.add(p?'capture':'legal');
+    button.dataset.square=String(i);
+    button.setAttribute('aria-label',engine.square(i)+(p?' '+(engine.color(p)==='w'?'White ':'Black ')+pieceName[p.toLowerCase()]:' empty'));
+    if(p)button.append(chessPiece(p.toLowerCase(),engine.color(p)));
+    if(view%8===0){const coord=document.createElement('span');coord.className='coord rank';coord.textContent=String(8-r);button.append(coord);}
+    if(view>=56){const coord=document.createElement('span');coord.className='coord file';coord.textContent='abcdefgh'[c];button.append(coord);}
+    button.addEventListener('click',()=>clickSquare(i));children.push(button);
+  }
+  boardEl.replaceChildren(...children);
+}
+function renderStatus(){
+  $('bot-bar').classList.toggle('active',!result&&position.turn!==playerSide);
+  $('player-bar').classList.toggle('active',!result&&position.turn===playerSide);
+  const check=engine.check(position), mine=position.turn===playerSide;
+  const reason=!result&&mine&&!pendingPromotion?engine.claimable(position,keys):'';
+  $('claim').hidden=!reason;
+  $('claim').textContent='Заявить ничью · '+reason;
+  $('outcome').hidden=!result;
+  $('reward').textContent=result?.reward||'';
+  let headline,detail;
+  if(result){
+    const drawn=result.kind==='draw';
+    headline=drawn?'Ничья':result.winner===playerSide?'Ты победил!':'Победа '+selectedBot.name;
+    detail=drawn?result.reason:result.kind==='mate'?'Мат':'Сдача';
+    $('score').textContent=drawn?'½–½':result.winner==='w'?'1–0':'0–1';
+    $('verdict').textContent=detail+' · '+headline;
+    if(detail==='Пат')detail+=' — нет допустимых ходов, король не под шахом.';
+    if(detail==='Мат')detail+=' — король под шахом, защиты нет.';
+  }else if(pendingPromotion){headline='Превращение пешки';detail='Выбери фигуру на доске.'}
+  else{headline=mine?'Твой ход':selectedBot.name+' думает…';detail=check?(mine?'Тебе шах!':'Шах сопернику.'):mine?'Выбери фигуру и поле назначения.':''}
+  $('game-status').textContent=headline;$('game-detail').textContent=detail;
+  if(online&&!result&&position.turn!==playerSide){$('game-status').textContent='Ход соперника';$('game-detail').textContent=check?'Шах сопернику':''}
+  if(planning()&&!check)$('game-detail').textContent='Можно сделать предход';
+  $('resign').disabled=!!result||clockActive;
+  if(clockActive){$('game-status').textContent='До начала партии';$('game-detail').textContent=playerSide==='w'?'Ты играешь белыми':'Ты играешь чёрными'}
+}
+$('claim').onclick=()=>{if(online){requestRoom('claim');return}
+  if(result||pendingPromotion||position.turn!==playerSide)return;
+  const reason=engine.claimable(position,keys);if(!reason)return;
+  result={kind:'draw',reason};selected=-1;report=null;saveFrame();render();playEffects();
+};
+let timeline=[];
+function saveFrame(){
+  timeline[history.length]={position,lastMove,result,report,san:history.at(-1),key:keys.at(-1),
+    chatter:chatter.slice(),said:new Map(said),lastEvent,endingSeen};
+}
+function goToMove(n){
+  if(online||game.hidden||!timeline[n]||n===history.length)return;
+  cancelBot();
+  clearPlan();
+  resetPlanner();
+  const f=timeline[n];
+  ({position,lastMove,result,report,lastEvent,endingSeen}=f);
+  chatter=f.chatter.slice();said=new Map(f.said);
+  history=timeline.slice(1,n+1).map(x=>x.san);
+  keys=timeline.slice(0,n+1).map(x=>x.key);
+  selected=-1;pendingPromotion=null;lesson=null;
+  legalMoves=engine.legal(position);
+  $('board-fx').replaceChildren();displayTalk();render();
+  if(n===timeline.length-1&&!result&&position.turn!==playerSide)scheduleBot();
+}
+const moveKeys={ArrowLeft:()=>history.length-1,ArrowRight:()=>history.length+1,Home:()=>0,End:()=>timeline.length-1};
+for(const [id,key] of Object.entries({'move-first':'Home','move-prev':'ArrowLeft','move-next':'ArrowRight','move-end':'End'}))
+  $(id).onclick=()=>goToMove(moveKeys[key]());
+document.addEventListener('keydown',e=>{
+  if(online||game.hidden||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!Object.hasOwn(moveKeys,e.key)||
+    e.target.isContentEditable||e.target.matches('input,textarea,select'))return;
+  e.preventDefault();goToMove(moveKeys[e.key]());
+});
+// SAN lines are indexed by position so transpositions work in online games too.
+const openingLines=`
+e4|Королевская пешка
+d4|Ферзевая пешка
+c4|Английское начало
+Nf3|Дебют Рети
+f4|Дебют Берда
+b3|Дебют Ларсена
+g3|Дебют Бенко
+b4|Дебют Сокольского
+Nc3|Дебют ван Гейта
+e4 e5|Открытая игра
+e4 e5 f4|Королевский гамбит
+e4 e5 f4 exf4|Принятый королевский гамбит
+e4 e5 f4 Bc5|Отказанный королевский гамбит
+e4 e5 f4 d5|Контргамбит Фалькбеера
+e4 e5 Nc3|Венская партия
+e4 e5 Nc3 Nf6 f4|Венский гамбит
+e4 e5 Bc4|Дебют слона
+e4 e5 d4|Центральный дебют
+e4 e5 d4 exd4 c3|Северный гамбит
+e4 e5 Nf3|Дебют королевского коня
+e4 e5 Nf3 Nf6|Русская партия
+e4 e5 Nf3 Nf6 Nxe5 Nc6|Гамбит Стаффорда
+e4 e5 Nf3 d6|Защита Филидора
+e4 e5 Nf3 f5|Латышский гамбит
+e4 e5 Nf3 Nc6 Bb5|Испанская партия
+e4 e5 Nf3 Nc6 Bb5 Nf6|Берлинская защита
+e4 e5 Nf3 Nc6 Bb5 a6|Защита Морфи
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4|Открытая испанская партия
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7|Закрытая испанская партия
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6|Испанская партия · разменный вариант
+e4 e5 Nf3 Nc6 Bc4|Итальянская партия
+e4 e5 Nf3 Nc6 Bc4 Bc5|Тихая игра
+e4 e5 Nf3 Nc6 Bc4 Bc5 b4|Гамбит Эванса
+e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4|Принятый гамбит Эванса
+e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6|Отказанный гамбит Эванса
+e4 e5 Nf3 Nc6 Bc4 Nf6|Защита двух коней
+e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5|Контратака Тракслера
+e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7|Атака Фегателло
+e4 e5 Nf3 Nc6 d4|Шотландская партия
+e4 e5 Nf3 Nc6 d4 exd4 Bc4|Шотландский гамбит
+e4 e5 Nf3 Nc6 d4 exd4 c3|Гамбит Геринга
+e4 e5 Nf3 Nc6 Nc3 Nf6|Дебют четырёх коней
+e4 e5 Nf3 Nc6 Nc3 Nf6 Nxe5|Гамбит Хэллоуин
+e4 c5|Сицилианская защита
+e4 c5 c3|Вариант Алапина
+e4 c5 d4 cxd4 c3|Гамбит Морра
+e4 c5 b4|Сицилианский гамбит
+e4 c5 Nc3|Закрытая сицилианская защита
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6|Вариант Найдорфа
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6|Вариант дракона
+e4 e6|Французская защита
+e4 e6 d4 d5 e5|Французская · вариант продвижения
+e4 e6 d4 d5 exd5|Французская · разменный вариант
+e4 e6 d4 d5 Nc3 Bb4|Вариант Винавера
+e4 e6 d4 d5 Nd2|Вариант Тарраша
+e4 c6|Защита Каро-Канн
+e4 c6 d4 d5 e5|Каро-Канн · вариант продвижения
+e4 c6 d4 d5 exd5 cxd5 c4|Атака Панова
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7|Alien Gambit
+e4 d5|Скандинавская защита
+e4 Nf6|Защита Алехина
+e4 g6|Современная защита
+e4 d6 d4 Nf6 Nc3 g6|Защита Пирца — Уфимцева
+d4 d5 c4|Ферзевый гамбит
+d4 d5 c4 dxc4|Принятый ферзевый гамбит
+d4 d5 c4 e6|Отказанный ферзевый гамбит
+d4 d5 c4 e6 Nc3 Nf6|Отказанный ферзевый гамбит
+d4 d5 c4 c6|Славянская защита
+d4 d5 c4 e5|Контргамбит Альбина
+d4 d5 e4|Гамбит Блэкмара
+d4 d5 e4 dxe4 Nc3 Nf6 f3|Гамбит Блэкмара — Димера
+d4 d5 Bf4|Лондонская система
+d4 d5 Nf3 Nf6 Bf4|Лондонская система
+d4 Nf6 Bf4|Лондонская система
+d4 e5|Гамбит Энглунда
+d4 f5|Голландская защита
+d4 f5 e4|Гамбит Стаунтона
+d4 Nf6 Bg5|Атака Тромповского
+d4 Nf6 c4 e5|Будапештский гамбит
+d4 Nf6 c4 c5 d5 b5|Волжский гамбит
+d4 Nf6 c4 e6 Nc3 Bb4|Защита Нимцовича
+d4 Nf6 c4 e6 Nf3 b6|Новоиндийская защита
+d4 Nf6 c4 e6 g3|Каталонское начало
+d4 Nf6 c4 g6 Nc3 d5|Защита Грюнфельда
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6|Староиндийская защита
+`.trim().split('\n');
+function openingStep(pos,san){
+ const dest=san.slice(-2),type=san.startsWith('O-O')?'K':/^[KQRBN]/.test(san)?san[0]:'P';
+ const legal=engine.legal(pos);
+ const move=legal.find(m=>(san.startsWith('O-O')?!!m.castle:engine.square(m.to)===dest)&&pos.board[m.from].toUpperCase()===type&&
+   engine.notation(pos,m,legal).replace(/[+#]$/,'')===san);
+ return move?engine.make(pos,move):null;
+}
+const openingBook=new Map();
+let openingDepth=0;
+function buildOpeningBook(){
+ const prefixes=new Map([['',engine.initial()]]);
+ for(const line of openingLines){
+   const [moves,name]=line.split('|');
+   let pos=prefixes.get(''),prefix='';
+   const tokens=moves.split(' ');
+   for(const san of tokens){
+     prefix+=' '+san;
+     pos=prefixes.get(prefix)||openingStep(pos,san);
+     if(!pos)break;
+     prefixes.set(prefix,pos);
+   }
+   if(pos)openingBook.set(engine.key(pos),name);
+   openingDepth=Math.max(openingDepth,tokens.length);
+ }
+}
+let openingCache={moves:null,name:''};
+function openingName(moves,positions){
+ if(!moves.length)return '';
+ if(!openingBook.size)buildOpeningBook();
+ if(positions?.length===moves.length+1){
+   for(let i=Math.min(openingDepth,moves.length);i>0;i--){
+     const name=openingBook.get(positions[i]);
+     if(name)return name;
+   }
+   return '';
+ }
+ const start=moves.slice(0,openingDepth).map(m=>m.replace(/[+#]$/,''));
+ const signature=start.join(' ');
+ if(signature===openingCache.moves)return openingCache.name;
+ let pos=engine.initial(),name='';
+ for(const san of start){
+   pos=openingStep(pos,san);
+   if(!pos)break;
+   name=openingBook.get(engine.key(pos))||name;
+ }
+ openingCache={moves:signature,name};
+ return name;
+}
+function renderHistory(){
+  $('opening').textContent=openingName(history,keys);
+  const n=history.length,end=online?n:timeline.length-1;
+  if(!online){
+    $('move-index').textContent=n+' / '+end;
+    $('move-first').disabled=$('move-prev').disabled=n===0;
+    $('move-next').disabled=$('move-end').disabled=n===end;
+    if(n<end){
+      $('game-status').textContent='Просмотр партии';
+      $('game-detail').textContent=position.turn===playerSide?'Другой ход заменит продолжение партии.':'Сейчас ход бота. Перейди ещё на ход назад или вперёд.';
+      $('resign').disabled=true;$('claim').hidden=true;
+    }
+  }
+  const el=$('history'),rows=[];
+  for(let i=0;i<end;i+=2){
+    const row=document.createElement('div');row.className='history-row';
+    const number=document.createElement('span');number.className='history-number';number.textContent=(i/2+1)+'.';
+    row.append(number);
+    for(let j=i+1;j<=Math.min(i+2,end);j++){
+      const move=document.createElement(online?'span':'button');
+      move.textContent=online?history[j-1]:timeline[j].san;
+      if(!online){
+        move.type='button';move.onclick=()=>goToMove(j);
+        if(n===j)move.setAttribute('aria-current','true');
+        if(j>n)move.className='future';
+      }
+      row.append(move);
+    }
+    rows.push(row);
+  }
+  el.replaceChildren(...rows);
+  if(n===end)el.scrollTop=el.scrollHeight;
+  else if(!n)el.scrollTop=0;
+  else{
+    const row=rows[Math.floor((n-1)/2)].getBoundingClientRect(),box=el.getBoundingClientRect();
+    if(row.top<box.top)el.scrollTop+=row.top-box.top;
+    else if(row.bottom>box.bottom)el.scrollTop+=row.bottom-box.bottom;
+  }
+}
+function cancelPromotion(){
+  if(!pendingPromotion)return;
+  pendingPromotion=null;render();
+}
+function renderPromotion(){
+  const el=$('promotion');el.hidden=!pendingPromotion;
+  if(!pendingPromotion){el.replaceChildren();return}
+  const label=document.createElement('strong');label.textContent='Превращение на '+engine.square(pendingPromotion[0].to);
+  const choices=document.createElement('div');choices.className='choices';
+  for(const m of pendingPromotion){
+    const b=document.createElement('button');b.type='button';
+    b.append(chessPiece(m.promo,playerSide));
+    const caption=document.createElement('small');caption.textContent=ruPiece[m.promo];b.append(caption);
+    b.onclick=()=>{if(pendingPromotion?.includes(m))commit(m)};choices.append(b);
+  }
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='cancel';cancel.textContent='Отмена';cancel.onclick=cancelPromotion;
+  el.replaceChildren(label,choices,cancel);choices.children[0].focus?.();
+}
+$('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
+function render(){refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
+function clickSquare(i){
+  if(moveSending||clockActive||plannerOn)return;
+  if(planning()){planSquare(i);return}
+  if(result||pendingPromotion||position.turn!==playerSide)return;
+  if(i===selected){selected=-1;renderBoard();return;}
+  if(selected>=0){
+    const moves=legalMoves.filter(m=>m.from===selected&&(m.to===i||(m.castle&&rookSquare(m)===i)));
+    if(moves.length){
+      if(moves.length>1){pendingPromotion=moves;render();return;}
+      commit(moves[0]);return;
+    }
+  }
+  selected=engine.color(position.board[i])===playerSide?i:-1;renderBoard();
+}
+function commit(m){
+  if(clockActive)return;
+  if(online){
+    if(!moveSending&&!result&&position.turn===playerSide){
+      moveSending=true;pendingPromotion=null;selected=-1;renderPromotion();renderBoard();
+      requestRoom('move',m);
+    }
+    return;
+  }
+  if(result)return;
+  const valid=legalMoves.find(x=>x.from===m.from&&x.to===m.to&&x.promo===m.promo);
+  if(!valid)return;
+  resetPlanner();
+  const before=position,previous=lastMove;
+  const san=engine.notation(position,valid,legalMoves);
+  if(training&&position.turn===playerSide&&lesson)report=reviewMove(position,valid,san);
+  timeline.length=history.length+1;
+  history.push(san);
+  position=engine.make(position,valid);lastMove=valid;selected=-1;pendingPromotion=null;
+  keys.push(engine.key(position));legalMoves=engine.legal(position);
+  result=engine.outcome(position,keys);
+  if(!result&&position.turn!==playerSide){
+    const reason=engine.claimable(position,keys);
+    if(reason&&engine.evaluate(position)<=0)result={kind:'draw',reason};
+  }
+  react(before,valid,previous);
+  if(result&&training&&report&&position.turn!==playerSide){
+    if(result.kind==='draw')report={grade:san+' · Ничья',tone:'warn',text:'Партия завершилась вничью.'};
+    else report={grade:san+' · Мат',tone:'good',text:'Ты поставил мат. Король соперника не может спастись.'};
+  }
+  const queued=resolvePlan();
+  saveFrame();
+  if(result?.winner===playerSide)rewardWin();
+  render();
+  if(queued){commit(queued);return}
+  playEffects(before,valid);if(!result&&position.turn!==playerSide)scheduleBot();
+}
+function scheduleBot(){if(online||clockActive)return;
+  if(result||game.hidden||position.turn===playerSide)return;
+  cancelBot();const token=job, pos=position,elo=selectedBot.strength??selectedBot.elo,budget=elo===2400?2400:elo===3200?1800:elo===2000?1050:elo===1600?700:400;
+  const finish=m=>{
+    if(token!==job||result||game.hidden)return;
+    cancelBot();
+    if(m)commit(m);
+  };
+  const fallback=()=>{if(token!==job)return;finish(engine.choose(pos,elo,Math.min(elo===2400?900:elo===3200?700:450,budget)));};
+  timer=setTimeout(()=>{
+    if(token!==job)return;
+    let url;
+    try{
+      const source='const engine=('+ChessEngine.toString()+')();self.onmessage=e=>self.postMessage(engine.choose(e.data.pos,e.data.elo,e.data.budget));';
+      url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=e=>finish(e.data);
+      worker.onerror=e=>{e.preventDefault();if(worker){worker.terminate();worker=null;}fallback();};
+      worker.postMessage({pos,elo,budget});
+    }catch(error){fallback();}
+    finally{if(url)URL.revokeObjectURL(url);}
+  },1000);
+}
+$('choose-other').addEventListener('click',()=>showPage(online?'multiplayer':'singleplayer'));
+$('restart').addEventListener('click',()=>startGame(selectedBot,true));
+$('resign').addEventListener('click',()=>{if(online){requestRoom('resign');return}
+  if(result)return;
+  clearPlan();cancelBot();result={kind:'resign',winner:engine.opposite(playerSide)};selected=-1;pendingPromotion=null;saveFrame();render();playEffects();
+});
+
+let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
+const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
+function errorMsg(t){$('online-error').textContent=t;$('online-error').hidden=!t}
+let watching='',matchId='',friendStamp='',lastDuel='';
+function stopOnline(){
+ watching=matchId=friendStamp=lastDuel='';
+ $('watch-view').hidden=true;$('watch-board').replaceChildren();
+ epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
+ if(online){
+  online=false;game.classList.remove('online');heading.textContent='Игра с ботом';$('choose-other').textContent='← Боты';playerName.textContent='Guest';training=savedTraining;
+ }
+}
+function openLobby(){
+ $('lobby').hidden=false;
+ if(location.protocol==='file:'){errorMsg('Для сетевой игры открой сайт через сервер Wchess.');return}
+ requestRoom('state');poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom('state')},1100);
+}
+function openFriends(){
+ if(location.protocol==='file:'){errorMsg('Друзья доступны через сервер Wchess.');return}
+ $('friend-main').hidden=true;$('friend-login').hidden=true;
+ $('friend-info').textContent='';$('friend-list').replaceChildren();
+ requestRoom('friends');
+ poll=setInterval(()=>{
+   if(awaiting||document.hidden)return;
+   if(online)requestRoom('state');
+   else if(watching)requestRoom('watch',{peer:watching,match:matchId});
+   else requestRoom('friends');
+ },1300);
+}
+$('friend-auth').onclick=()=>showPage('profile');
+$('watch-close').onclick=()=>showPage('friends');
+$('friend-form').onsubmit=e=>{
+ e.preventDefault();requestRoom('invite',{peer:$('friend-nick').value.trim()});
+};
+function badge(n){
+ $('inbox-count').hidden=!n;$('inbox-count').textContent=n||'';
+}
+async function checkInbox(){
+ if(location.protocol==='file:'||document.hidden||!panel.hidden||awaiting||online)return;
+ const generation=epoch;
+ try{
+   const res=await fetch(endpoint('inbox'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'inbox'}),signal:AbortSignal.timeout(8000)});
+   if(!res.ok)return;
+   const data=await res.json();
+   if(generation!==epoch||awaiting)return;
+   showBalance(data);badge(data.count);
+   document.querySelector('.username').textContent=data.name||data.guest||'Guest';
+ }catch{}
+}
+function displayFriends(data,action){
+ if(data.friends)badge(data.friends.filter(r=>r.pending==='in'||(r.challenge&&r.challenge!==account)).length);
+ else if(!account)badge(0);
+ $('friend-login').hidden=!!account;
+ $('friend-main').hidden=!account;
+ if(!account){$('watch-view').hidden=true;$('watch-board').replaceChildren();watching='';friendStamp='';return}
+ const g=data.game;
+ if(g?.duel&&!g.result&&(action==='duel'||lastDuel&&lastDuel!==g.code)){
+   watching='';syncMatch(g);return;
+ }
+ lastDuel=g?.code||'-';
+ if(action==='watch'){
+   const v=data.watch;
+   if(!v){showPage('friends');$('friend-info').textContent='Партия завершена или просмотр недоступен.';return}
+   $('watch-view').hidden=false;$('friend-main').hidden=true;
+   const stamp=v.code+'-'+v.ply;
+   if(matchId===v.code&&$('watch-board').dataset.stamp===stamp&&$('watch-board').childElementCount)return;
+   matchId=v.code;$('watch-board').dataset.stamp=stamp;
+   $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;
+   $('watch-status').textContent='Наблюдение · Ход '+(1+Math.floor(v.ply/2))+' · '+(v.pos.turn==='w'?'Белые':'Чёрные')+(engine.check(v.pos)?' · Шах':'');
+   $('watch-board').replaceChildren(...v.pos.board.map((p,i)=>{
+     const cell=document.createElement('div');
+     cell.className='square '+((i%8+Math.floor(i/8))%2?'dark':'light')+([v.last?.from,v.last?.to].includes(i)?' last':'');
+     if(p)cell.append(chessPiece(p.toLowerCase(),engine.color(p)));
+     return cell;
+   }));
+   return;
+ }
+ if(action==='invite')$('friend-nick').value='';
+ if(action!=='friends')$('friend-info').textContent=({invite:'Заявка отправлена',challenge:'Вызов отправлен на 5 минут',befriend:'Теперь вы друзья'})[action]||'';
+ const rows=data.friends||[],stamp=JSON.stringify([account,rows,g?.code,!!g?.result]);
+ if(friendStamp===stamp)return;
+ friendStamp=stamp;
+ const list=$('friend-list');list.replaceChildren();
+ function add(el,tag,text,cls=''){
+   const node=document.createElement(tag);node.textContent=text;node.className=cls;el.append(node);return node;
+ }
+ if(g&&!g.result)add(list,'button',g.b?'Вернуться в партию':'Открыть комнату','action primary').onclick=()=>g.b?syncMatch(g):showPage('multiplayer');
+ for(const [kind,label] of [['in','Входящие заявки'],['out','Отправленные заявки'],[undefined,'Мои друзья']]){
+   const group=rows.filter(r=>r.pending===kind);
+   if(!group.length&&kind)continue;
+   add(list,'h2',label+' · '+group.length);
+   if(!group.length)add(list,'p','Введи ник друга выше, чтобы отправить заявку.');
+   for(const r of group){
+     const row=add(list,'div','','friend-row'),peer=r.user;
+     add(row,'strong',peer);
+     function button(text,act,primary=false){
+       add(row,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
+         if(act==='watch'){watching=peer;matchId=''}
+         if(act==='unlink'&&!kind&&!confirm('Удалить '+peer+' из друзей?'))return;
+         requestRoom(act,{peer,accepted:!kind});
+       };
+     }
+     if(kind==='in')button('Принять','befriend',true);
+     if(!kind){
+       if(r.live)button('Смотреть партию','watch',true);
+       else if(r.busy)add(row,'small','В игре или комнате');
+       else if(r.challenge){
+         if(r.challenge!==account){add(row,'small','Вызывает на дуэль','live');button('Принять','duel',true)}
+         else add(row,'small','Вызов отправлен');
+         button(r.challenge===account?'Отозвать':'Отклонить','decline');
+       }else if(!g||g.result)button('На дуэль','challenge',true);
+     }
+     button(kind==='in'?'Отклонить':kind?'Отменить':'Удалить','unlink');
+   }
+ }
+}
+function displayRoom(data,action){
+ showBalance(data);
+ if(data.game)data.game.localStart=performance.now()+Math.min(3000,(data.game.startsAt||0)-(data.serverNow||Date.now()));
+ const g=data.game,old=room;room=g;account=data.name||'';
+ document.querySelector('.username').textContent=account||data.guest||'Guest';
+ if(!panel.hidden){displayFriends(data,action);return}
+ if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
+ $('auth-box').hidden=!!account;$('account-box').hidden=!account;
+ if(!account)return;
+ $('my-name').textContent=account;
+ $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
+ $('new-room').hidden=!!g&&!g.result;
+ $('resume-room').hidden=!g?.b;
+ $('resume-room').textContent=g?.result?'Посмотреть результат':'Продолжить партию';
+ if(!g?.b)return;
+ if(online||action==='join'||action==='resume'||(old?.code===g.code&&!old.b))syncMatch(g);
+}
+function syncMatch(g){
+ const stamp=g.code+'-'+g.moves.length+'-'+(g.result?.kind||'');
+ if(seen===stamp)return;
+ const first=!online,previous=position;
+ if(first){
+  savedTraining=training;training=false;online=true;game.classList.add('online');$('lobby').hidden=true;
+  playerSide=g.w===account?'w':'b';
+  const opponent=g[playerSide==='w'?'b':'w'];
+  startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400},true);
+  $('bot-rating').textContent='Игрок';playerName.textContent=account;heading.textContent='Комната '+g.code;
+  $('choose-other').textContent='← Лобби';
+ }
+ if(g.result)stopClock();
+ resetPlanner();
+ const animate=!first&&history.length+1===g.moves.length;
+ if(g.result?.winner===playerSide&&g.result.rewardAmount)g.result.reward='+'+g.result.rewardAmount+' Wcoin';
+ position=g.pos;history=g.moves;lastMove=g.last||null;result=g.result;selected=-1;pendingPromotion=null;
+ legalMoves=engine.legal(position);keys=[];seen=stamp;
+ const queued=resolvePlan();render();
+ $('claim').hidden=!g.claim||!!result||playerSide!==position.turn;
+ $('claim').textContent='Заявить ничью';
+ if(first&&!g.moves.length&&!result)startClock((g.localStart||0)-performance.now());
+ if(animate)playEffects(previous,lastMove);else if(result||engine.check(position))playEffects();
+ if(queued)commit(queued);
+}
+function requestRoom(action,extra={}){
+ const generation=epoch,body=JSON.stringify({...extra,action,code:action==='join'?extra.code:room?.code,ply:room?.moves.length});
+ if(awaiting&&action==='state')return;
+ awaiting=true;
+ queue=queue.then(async()=>{
+ if(generation!==epoch)return;
+ try{
+ const response=await fetch(endpoint(action),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(8000)});
+ const data=await response.json();if(generation!==epoch)return;
+ if(!response.ok){
+   if(action==='watch'){showPage('friends')}
+   errorMsg(data.error);return
+ }
+ if(!['friends','watch','state'].includes(action)||$('online-error').textContent.startsWith('Нет связи'))errorMsg('');
+ if(['login','register','logout'].includes(action))$('pass').value='';
+ displayRoom(data,action);
+ }catch(e){if(generation===epoch)errorMsg('Нет связи с сервером. Повторяем подключение…')}
+ finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false}}
+ });
+}
+$('auth-box').onsubmit=e=>{e.preventDefault();requestRoom(e.submitter?.value||'login',{name:$('nick').value,password:$('pass').value})};
+$('create-room').onclick=()=>requestRoom('create');
+$('join-room').onclick=()=>requestRoom('join',{code:$('join-code').value});
+$('cancel-room').onclick=()=>requestRoom('cancel');
+$('logout-room').onclick=()=>requestRoom('logout');
+$('resume-room').onclick=()=>{if(room?.b)syncMatch(room)};
+const showcase=(()=>{
+ const games=[["Fishing Pole","e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 hxg4 hxg4 Ne1 Qh4 f3 g3 d4 Qh1#"],["Budapest Gambit","d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7 a3 Ngxe5 axb4 Nd3#"],["Légal’s Mate","e4 e5 Nf3 Nc6 Bc4 d6 d3 a6 a4 Bg4 Nc3 h6 h3 Bh5 Nxe5 Bxd1 Bxf7+ Ke7 Nd5#"],["Blackburne Shilling","e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#"],["Englund Gambit","d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4 Qd2 Bxc3 Qxc3 Qc1#"],["Ruy Lopez","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O b5 Bb3 Ng4 h3 h5 hxg4 hxg4 Ne1 Qh4 f3 g3 d4 Qh1#"]];
+ const box=$('showcase'),board=$('screen-board'),list=$('screen-list'),play=$('screen-play');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let frames=[],index=-1,ply=0,timer,paused=reduced,buttons=[];
+ function schedule(){
+   clearTimeout(timer);
+   play.textContent=paused?'Продолжить':'Пауза';
+   if(!paused&&!box.hidden&&!document.hidden)timer=setTimeout(()=>{
+     if(ply===frames.length-1)next();
+     else draw(ply+1,true);
+   },ply===frames.length-1?4400:1350);
+ }
+ function draw(at,animate=false){
+   ply=at;
+   const {pos,m}=frames[ply],end=ply===frames.length-1;
+   const status=end?(pos.turn==='w'?'Чёрные':'Белые')+' ставят мат':'Ход '+Math.max(1,Math.ceil(ply/2))+' из '+Math.ceil((frames.length-1)/2)+' · '+(pos.turn==='w'?'Белые':'Чёрные')+' ходят';
+   $('screen-status').textContent=status;
+   board.setAttribute('aria-label',games[index][0]+' · '+status);
+   const squares=pos.board.map((p,i)=>{
+     const cell=document.createElement('div');
+     cell.className='square '+((i%8+Math.floor(i/8))%2?'dark':'light')+([m?.from,m?.to].includes(i)?' last':'');
+     if(p){
+       const img=chessPiece(p.toLowerCase(),engine.color(p));
+       cell.append(img);
+       if(p.toLowerCase()==='k'&&engine.color(p)===pos.turn&&engine.check(pos))cell.classList.add('checked');
+     }
+     return cell;
+   });
+   board.replaceChildren(...squares);
+   if(animate&&m&&!reduced){
+     const slide=(a,b)=>squares[b].firstChild.animate([{transform:'translate('+((a%8-b%8)*100)+'%,'+((Math.floor(a/8)-Math.floor(b/8))*100)+'%)',zIndex:3},{transform:'none',zIndex:3}],{duration:280,easing:'ease-out'});
+     slide(m.from,m.to);
+     if(m.castle)slide(m.from+(m.castle==='k'?3:-4),m.from+(m.castle==='k'?1:-1));
+   }
+   buttons.forEach((b,i)=>b.toggleAttribute('aria-current',i+1===ply));
+   if(ply)list.scrollTop=buttons[ply-1].offsetTop-list.clientHeight/2;else list.scrollTop=0;
+   $('screen-back').disabled=!ply;
+   $('screen-forward').disabled=end;
+   schedule();
+ }
+ function seek(at){paused=true;draw(at)}
+ function next(){
+   index=index<0?Math.floor(Math.random()*games.length):(index+1+Math.floor(Math.random()*(games.length-1)))%games.length;
+   const [name,line]=games[index];
+   $('screen-title').textContent=name;
+   let pos=engine.initial();
+   frames=[{pos}];list.replaceChildren();
+   buttons=line.split(' ').map((san,i)=>{
+     const legal=engine.legal(pos),m=legal.find(x=>engine.notation(pos,x,legal)===san);
+     pos=engine.make(pos,m);frames.push({pos,m});
+     if(i%2===0){const num=document.createElement('span');num.textContent=(i/2+1)+'.';list.append(num)}
+     const b=document.createElement('button');b.textContent=san;b.onclick=()=>seek(i+1);list.append(b);return b;
+   });
+   draw(0);
+ }
+ $('screen-back').onclick=()=>seek(ply-1);
+ $('screen-forward').onclick=()=>seek(ply+1);
+ $('screen-next').onclick=next;
+ play.onclick=()=>{paused=!paused;if(!paused&&ply===frames.length-1)draw(0);else schedule()};
+ document.addEventListener('visibilitychange',schedule);
+ return visible=>{box.hidden=!visible;if(visible&&index<0)next();else schedule()};
+})();
+function restorePage(){
+ const path=location.pathname?.replace(/\/$/,'') || '/';
+ showPage(Object.keys(pages).find(key=>pages[key]===path)||'home',false);
+}
+window.addEventListener('popstate',restorePage);
+restorePage();
+checkInbox();setInterval(checkInbox,12000);

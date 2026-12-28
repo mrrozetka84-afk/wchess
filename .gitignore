@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.sqlite*
+data/
+backups/
+frontend/dist/
+frontend/.astro/
+

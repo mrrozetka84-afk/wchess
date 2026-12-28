@@ -1,0 +1,22 @@
+{
+  "name": "wchess",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun --bun run astro build --root ./frontend",
+    "start": "bun backend/server.js",
+    "dev": "bun run build && bun --watch backend/server.js",
+    "test": "bun test tests",
+    "backup": "bun backend/backup.js",
+    "check": "bun run build && bun run test",
+    "layout": "bun tests/layout.js"
+  },
+  "dependencies": {
+    "astro": "^5.16.0",
+    "drizzle-orm": "^0.45.1",
+    "elysia": "^1.4.18"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}

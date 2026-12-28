@@ -1,0 +1,28 @@
+<section id="shop" hidden lang="ru">
+  <div class="shop-head"><h1 class="section-heading">Магазин</h1><span class="wallet"><span data-balance>…</span> Wcoin</span></div>
+  <h2>Скины фигур</h2>
+  <div id="skin-list"></div>
+  <p>Оба набора бесплатны. За каждую победу ты получаешь 10 Wcoin.</p>
+  <small id="wallet-info"></small>
+</section>
+<div id="online-error" role="status" hidden></div>
+<section id="lobby" hidden lang="ru"><h1 class="section-heading">Игра онлайн</h1>
+<form id="auth-box" hidden><label>Ник<input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label>Пароль<input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="Минимум 10 символов"></label>
+<button class="action primary" value="login">Войти</button><button class="action" value="register">Регистрация</button></form>
+<div id="account-box" hidden><p>Игрок · <strong id="my-name"></strong></p>
+<div id="room-options"><div id="waiting" hidden>Код комнаты <strong id="room-id"></strong><p>Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.</p><button id="cancel-room" class="action">Закрыть комнату</button></div>
+<button id="resume-room" class="action primary" hidden>Продолжить партию</button>
+<div id="new-room"><button id="create-room" class="action primary">Создать комнату</button><p>Или введи код от друга</p><input id="join-code" maxlength="10" aria-label="Код комнаты" placeholder="Код комнаты"><button class="action" id="join-room">Присоединиться</button></div></div>
+<button class="action" id="logout-room">Выйти из аккаунта</button></div></section>
+<section class="page" hidden>
+        <h1 id="page-title"></h1>
+        <div id="social" lang="ru">
+<p id="friend-login">Для добавления друзей <button class="action" id="friend-auth">Войти в аккаунт</button></p>
+<div id="friend-main" hidden>
+<form id="friend-form"><input id="friend-nick" required maxlength="24" placeholder="Ник игрока" aria-label="Ник игрока" autocomplete="off"><button class="action primary">Добавить в друзья</button></form>
+<p id="friend-info" role="status"></p>
+<div id="friend-list"></div></div>
+<div id="watch-view" hidden><div id="watch-top"><strong id="watch-names"></strong><button class="action" id="watch-close">К друзьям</button></div>
+<div class="board" id="watch-board" role="img" aria-label="Текущая позиция"></div><p id="watch-status"></p></div>
+</div>
+      </section>

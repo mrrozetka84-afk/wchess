@@ -1,0 +1,29 @@
+---
+import Navigation from '../components/Navigation.astro';
+import Home from '../components/Home.astro';
+import Community from '../components/Community.astro';
+import Practice from '../components/Practice.astro';
+import Game from '../components/Game.astro';
+---
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#141516" />
+  <title>Wchess · Шахматы</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/board.css" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+  <Navigation />
+  <main class="content" id="main-content">
+    <Home />
+    <Community />
+    <Practice />
+    <Game />
+  </main>
+  <script is:inline type="module" src="/app.js"></script>
+</body>
+</html>

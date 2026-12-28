@@ -1,0 +1,37 @@
+<section id="sandbox" hidden lang="ru">
+        <h1 class="section-heading">Редактор</h1>
+        <div class="editor-layout">
+          <div class="free-stage"><div class="free-square">
+            <div class="board-frame">
+              <div id="free-fx" class="board-fx" aria-hidden="true"></div>
+              <div class="board" id="free-board" role="group" aria-label="Свободная расстановка"></div>
+              <div id="free-promo" class="promotion" role="dialog" aria-label="Превращение пешки" hidden></div>
+            </div>
+            </div><div class="free-status"><span id="free-verdict" role="status"></span><button class="action" id="free-turn"></button></div>
+          </div>
+          <aside class="editor-tools">
+            <div class="editor-colors">
+              <div><h2>Белые</h2><div class="palette" id="free-white"></div></div>
+              <div><h2>Чёрные</h2><div class="palette" id="free-black"></div></div>
+            </div>
+            <div class="edit-row"><button class="action" id="move-tool">Переместить</button><button class="action" id="erase-tool">Ластик</button></div>
+            <p id="free-help" aria-live="polite"></p>
+            <div class="edit-divider"></div>
+            <div class="edit-row"><button class="action" id="free-undo">Отменить</button><button class="action" id="free-redo">Повторить</button></div>
+            <div class="edit-row"><button class="action" id="free-flip">Перевернуть доску</button></div>
+            <div class="edit-row"><button class="action" id="free-clear">Очистить</button><button class="action" id="free-start">Начальная позиция</button></div>
+          </aside>
+        </div>
+      </section>
+      <section class="singleplayer" id="singleplayer" hidden>
+        <h1 class="section-heading">Игра с ботом</h1>
+        <p class="section-subtitle">Выбери соперника и цвет фигур.</p>
+        <div class="side-picker" aria-label="Choose your color">
+          <span>Играть за</span>
+          <button class="side-choice" data-side="w" aria-pressed="true">Белых</button>
+          <button class="side-choice" data-side="b" aria-pressed="false">Чёрных</button>
+          <button class="side-choice" data-side="random" aria-pressed="false">Случайно</button>
+        </div>
+        <div class="bot-grid" id="bot-grid"></div>
+        
+      </section>

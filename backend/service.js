@@ -1,0 +1,213 @@
+import crypto from 'node:crypto';
+import { ChessEngine } from '../frontend/public/engine.js';
+import { groups } from '../frontend/public/routes.js';
+import { transaction } from './database.js';
+
+const E = ChessEngine();
+const random = n => crypto.randomBytes(n).toString('hex');
+const hash = x => crypto.createHash('sha256').update(x).digest('hex');
+const actions = new Set(Object.values(groups).flat());
+const reads = new Set(['state','inbox','friends','watch']);
+function fail(message,status=400) { throw Object.assign(new Error(message), {status}); }
+
+export function service(db, repo, days=30) {
+ if(!Number.isInteger(days) || days<1 || days>365) throw Error('SESSION_DAYS must be 1..365');
+ const lifetime = days*86400;
+ const statements=new Map();
+ function statement(sql) {
+   if(!statements.has(sql)) statements.set(sql,db.prepare(sql));
+   return statements.get(sql);
+ }
+ const one = (sql,...args) => statement(sql).get(...args);
+ const run = (sql,...args) => statement(sql).run(...args);
+ const {room,current} = repo;
+ const limits = new Map();
+ let busy=0;
+
+ function throttle(ip) {
+   const now = Date.now();
+   for(const [k,v] of limits) if(v.until<=now) limits.delete(k);
+   const item = limits.get(ip) || {until:now+60000,count:0};
+   limits.set(ip,item);
+   if(++item.count>20 || busy>=3) fail('Попробуй через минуту',429);
+ }
+
+ const WIN_COINS=10;
+ function credit(match,owner){
+  run('INSERT OR IGNORE INTO coin_rewards VALUES(?,?,?)',match,owner,WIN_COINS);
+ }
+ function wallet(owner){
+  return one('SELECT COALESCE(SUM(amount),0) AS balance FROM coin_rewards WHERE owner=?',owner);
+ }
+ // Local bot games supply a move list, never a coin amount.
+ function botReward(owner,d){
+  if(typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id)||!['w','b'].includes(d.side)||
+     typeof d.line!=='string'||!/^([a-h][1-8][a-h][1-8][qrbn-]){4,750}$/.test(d.line))fail('Invalid game');
+  const match='bot:'+d.id;
+  const prior=one('SELECT owner FROM coin_rewards WHERE match=?',match);
+  if(prior)return prior.owner===owner?WIN_COINS:0;
+  let pos=E.initial(),end;
+  const keys=[E.key(pos)];
+  for(let i=0;i<d.line.length;i+=5){
+    if(end)fail('Game already ended');
+    const step=d.line.slice(i,i+5);
+    const m=E.legal(pos).find(m=>E.square(m.from)+E.square(m.to)+(m.promo||'-')===step);
+    if(!m)fail('Invalid move');
+    pos=E.make(pos,m);keys.push(E.key(pos));end=E.outcome(pos,keys);
+  }
+  if(end?.kind!=='mate'||end.winner!==d.side)fail('No win');
+  credit(match,owner);
+  return WIN_COINS;
+ }
+ function social(name,d){
+  const a=d.action,peer=String(d.peer||'').trim().toLowerCase();
+  const [lo,hi]=[name,peer].sort();
+  const link=one('SELECT * FROM friends WHERE lo=? AND hi=?',lo,hi);
+  const now=Date.now();
+  if(a==='invite'){
+    if(peer===name)fail('Нельзя добавить себя');
+    if(!one('SELECT 1 FROM users WHERE name=?',peer))fail('Игрок не найден');
+    if(link)fail(link.accepted?'Вы уже друзья':'Заявка уже существует');
+    run('INSERT INTO friends(lo,hi,sender) VALUES(?,?,?)',lo,hi,name);
+  }else if(a==='befriend'){
+    if(!link||link.accepted||link.sender!==peer)fail('Заявка недоступна');
+    run('UPDATE friends SET accepted=1 WHERE lo=? AND hi=?',lo,hi);
+  }else if(a==='unlink'){
+    if(!link||!!link.accepted!==d.accepted)fail('Список изменился');
+    run('DELETE FROM friends WHERE lo=? AND hi=?',lo,hi);
+  }else if(a!=='friends'){
+    if(!link?.accepted)fail('Только для друзей',403);
+    if(a==='watch'){
+      const game=room(current(peer));
+      if(!game?.b||game.result||game.w===name||game.b===name||d.match&&d.match!==game.code)
+        return {watch:null};
+      const {w,b,pos,last,code,moves}=game;
+      return {watch:{w,b,pos,last,code,ply:moves.length}};
+    }
+    if(a==='challenge'){
+      if(playing(peer)||playing(name))fail('Сначала завершите текущую партию или закройте комнату');
+      if(link.expires>now)fail('Вызов уже отправлен');
+      run('UPDATE friends SET challenger=?,expires=? WHERE lo=? AND hi=?',name,now+300000,lo,hi);
+    }else if(a==='decline'){
+      run('UPDATE friends SET challenger=NULL,expires=NULL WHERE lo=? AND hi=?',lo,hi);
+    }else if(a==='duel'){
+      if(link.challenger!==peer||!(link.expires>now))fail('Вызов недоступен');
+      if(playing(peer)||playing(name))fail('Один из игроков уже занят');
+      const pos=E.initial(),[w,b]=crypto.randomInt(2)?[peer,name]:[name,peer];
+      save({code:newCode(),w,b,pos,keys:[E.key(pos)],moves:[],result:null,duel:true});
+    }
+  }
+  const rows=statement('SELECT * FROM friends WHERE lo=? OR hi=?').all(name,name);
+  const friends=rows.map(r=>{
+    const user=r.lo===name?r.hi:r.lo;
+    if(!r.accepted)return {user,pending:r.sender===name?'out':'in'};
+    const g=room(current(user)||'');
+    return {user,live:!!g?.b&&!g.result&&g.w!==name&&g.b!==name,
+      busy:!!g&&!g.result,challenge:r.expires>now?r.challenger:null};
+  });
+  return {friends};
+ }
+ function newCode() {
+   let code;
+   do {code=random(5).toUpperCase()} while(room(code));
+   return code;
+ }
+ function save(g){
+  if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
+  if(g.b && g.result?.winner) g.result.rewardAmount = WIN_COINS;
+  repo.saveRoom(g);
+  if(g.b && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
+  if(!g.moves.length&&!g.result)for(const n of [g.w,g.b])if(n)
+    run('UPDATE friends SET challenger=NULL,expires=NULL WHERE lo=? OR hi=?',n,n);
+ }
+ function playing(n){let g=room(current(n)||'');return g&&!g.result}
+ const derive=(pw,salt)=>new Promise((resolve,reject)=>crypto.scrypt(pw,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024},(e,k)=>e?reject(e):resolve(k)));
+
+ return async function handle(d, {cookies={}, ip='local', cookie=()=>{}}={}) {
+   const a = d?.action;
+   if(!actions.has(a)) fail('Неизвестный метод',404);
+   const token = hash(cookies.wc || '');
+   let name = cookies.wc ? repo.session(token)?.name : undefined;
+   let guest = cookies.wg && one('SELECT id FROM guests WHERE token=?', hash(cookies.wg))?.id;
+   if(!guest) {
+     const key=random(32);
+     guest=run('INSERT INTO guests(token) VALUES(?)',hash(key)).lastInsertRowid;
+     cookie('wg',key,31536000);
+   }
+   const visitor = 'Guest#'+guest;
+   if(a==='logout') {
+     repo.revoke(token);
+     cookie('wc','',0);
+     return {guest:visitor,...wallet(visitor)};
+   }
+   if(a==='login'||a==='register') {
+     throttle(ip);
+     name = typeof d.name==='string' ? d.name.trim().toLowerCase() : '';
+     if(!/^[a-zа-яё0-9_]{3,24}$/u.test(name) || typeof d.password!=='string' || d.password.length<10 || d.password.length>128)
+       fail('Ник от 3 до 24 символов, пароль от 10 до 128 символов');
+     const user=repo.user(name);
+     const salt=user?.salt || random(16);
+     let key;
+     busy++;
+     try {key=await derive(d.password,salt)} finally {busy--}
+     const next=random(32);
+     transaction(db,()=>{
+       if(a==='register') {
+         if(!repo.register({name,salt,pw:key.toString('hex')})) fail('Ник занят',409);
+       } else if(!user || !crypto.timingSafeEqual(key, Buffer.from(user.pw,'hex'))) {
+         fail('Неверный ник или пароль',401);
+       }
+       repo.revoke(token);
+       repo.issue({token:hash(next),name,expires:Date.now()+lifetime*1000});
+     });
+     cookie('wc',next,lifetime);
+   }
+   if(a==='botWin') {
+     throttle('bot:'+ip);
+     const reward=botReward(name||visitor,d);
+     return {name,guest:visitor,reward,...wallet(name||visitor)};
+   }
+   const execute = () => {
+     if(a==='inbox'){
+       const count=name?one(`SELECT count(*) AS n FROM friends WHERE (lo=? OR hi=?) AND
+         ((accepted=0 AND sender<>?) OR (challenger<>? AND expires>?))`,name,name,name,name,Date.now()).n:0;
+       return ({name,guest:visitor,count,...wallet(name||visitor)});
+     }
+     if(!name){if(a==='state'||a==='friends')return ({guest:visitor,...wallet(visitor)});fail('Войди в аккаунт',401)}
+     const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d):{};
+     let g=room(current(name)||'');
+     if(a==='create'){
+     if(playing(name))fail('Уже есть активная партия');
+     const code=newCode(),pos=E.initial();
+     g={code,w:name,b:null,pos,keys:[E.key(pos)],moves:[],result:null};save(g);
+     }else if(a==='join'){
+     const other=room(String(d.code||'').trim().toUpperCase());
+     if(!other||other.b||other.result||other.w===name||playing(name))fail('Комната недоступна или ты уже в игре');
+     g=other;g.b=name;save(g);
+     }else if(['move','resign','claim','cancel'].includes(a)){
+     if(!g||g.code!==d.code||g.result||g.moves.length!==d.ply||![g.w,g.b].includes(name))fail('Позиция изменилась',409);
+     if(a==='cancel'){
+     if(g.b)fail('Партия уже началась');g.result={kind:'draw',reason:'Отменено'};save(g);g=null;
+     }else{
+     if(!g.b)fail('Ждём соперника');
+     if(a==='move'&&Date.now()<g.startsAt)fail('Дождитесь начала партии',409);
+     const side=g.w===name?'w':'b';
+     if(a==='resign')g.result={kind:'resign',winner:E.opposite(side)};
+     else{
+     if(g.pos.turn!==side)fail('Сейчас ход соперника');
+     if(a==='claim'){const reason=E.claimable(g.pos,g.keys);if(!reason)fail('Нет основания для ничьей');g.result={kind:'draw',reason}}
+     else{
+     const moves=E.legal(g.pos),m=moves.find(x=>x.from===d.from&&x.to===d.to&&x.promo===d.promo);
+     if(!m)fail('Недопустимый ход');
+     g.moves.push(E.notation(g.pos,m,moves));g.last=m;g.pos=E.make(g.pos,m);g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
+     }}
+     save(g);
+     }}
+     if(g&&g.result&&!g.b)g=null;
+     if(g){g.claim=E.claimable(g.pos,g.keys);delete g.keys;}
+     return ({name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
+
+   };
+   return reads.has(a) || a==='login' || a==='register' ? execute() : transaction(db,execute);
+ };
+}

@@ -1,0 +1,26 @@
+<section id="showcase" aria-label="Главная">
+  <div class="board" id="screen-board" role="img"></div>
+  <div id="screen-info">
+    <div class="quick-play">
+      <button data-page="singleplayer" class="primary">
+        <svg viewBox="0 0 24 24"><path d="M4 20h15M6 17c0-6 7-5 7-10l-6 4-3-3 6-5V1l5 2q6 3 3 14ZM10 7h.1"/></svg>
+        Играть с ботом <span>↗</span>
+      </button>
+      <button data-page="multiplayer">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18 8-9 0-18Z"/></svg>
+        Играть онлайн <span>↗</span>
+      </button>
+    </div>
+    <div class="replay">
+      <div class="caption"><span>Разбор партии</span><button id="screen-next" title="Следующая партия">Другая партия ↻</button></div>
+      <h1 id="screen-title"></h1>
+      <div id="screen-status"></div>
+      <div id="screen-controls">
+        <button id="screen-back" aria-label="Ход назад"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button id="screen-play">Пауза</button>
+        <button id="screen-forward" aria-label="Ход вперёд"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div id="screen-list" aria-label="Ходы партии"></div>
+    </div>
+  </div>
+</section>
