@@ -1,3 +1,4 @@
+import { stampPair } from './motion.js';
 import { MOD_PIECES, MOD_IDS, MAX_RULES, defaultVariant, normalizeVariant, variantPosition } from './variants.js';
 import { tr, language } from './locale.js';
 const $=id=>document.getElementById(id);
@@ -23,7 +24,7 @@ export function createVariantUI(chessPiece,submit,accept){
    const {board}=variantPosition(variant);
    const squares=board.map((p,i)=>{
      const r=i>>3,c=i%8;
-     const b=interactive?btn('',()=>{if(i>=40){config.layout[i-40]=brush==='erase'?null:brush;drawSetup()}}):document.createElement('div');
+     const b=interactive?btn('',()=>{if(i>=40){config.layout[i-40]=brush==='erase'?null:brush;drawSetup();stampPair(el,i)}}):document.createElement('div');
      b.className='square '+((r+c)%2?'dark':'light')+(interactive&&i>=40?' variant-editable':'');
      if(interactive)b.disabled=i<40;
      b.setAttribute('aria-label','abcdefgh'[c]+(8-r)+(p?' '+name(p.toLowerCase()):''));
@@ -51,7 +52,7 @@ export function createVariantUI(chessPiece,submit,accept){
      if(index<0){if(rules.length>=MAX_RULES){$('variant-error').textContent=t('Maximum 32 moves per piece.','Не более 32 ходов на фигуру.');return}rules.push([f,x,0])}
      else if(mode===0&&adj)rules[index][2]=1;
      else rules.splice(index,1);
-     $('variant-error').textContent='';drawMoves();
+     $('variant-error').textContent='';drawMoves();highlightVector(f,x);
    });
    b.disabled=origin;b.className=origin?'origin':mode===0?'jump':mode===1?'ray':'';
    b.setAttribute('aria-label',describe([f,x,mode===1?1:0])+(mode===null?t(' (unset)',' (не задан)'):''));
@@ -84,6 +85,10 @@ export function createVariantUI(chessPiece,submit,accept){
   drawBoard($('variant-offer-board'),next.variant,false);renderRules($('variant-offer-rules'),next.variant);
  }
  function dismiss(){offer=null;warning.hidden=true;}
+ function highlightVector(f,x){
+  const cell=$('variant-moves').children[(7-f)*15+7+x];
+  cell?.classList.add('vector-edited');
+ }
  function numericVector(remove){
   const ff=$('variant-forward').value,xx=$('variant-right').value;
   const f=Number(ff),x=Number(xx),mode=Number($('variant-move-mode').value),rules=config.rules[type];
@@ -95,7 +100,7 @@ export function createVariantUI(chessPiece,submit,accept){
   else if(i>=0)rules[i]=[f,x,mode];
   else if(rules.length<MAX_RULES)rules.push([f,x,mode]);
   else{$('variant-error').textContent=t('Maximum 32 moves per piece.','Не более 32 ходов на фигуру.');return}
-  $('variant-error').textContent='';drawMoves();
+  $('variant-error').textContent='';drawMoves();highlightVector(f,x);
  }
  $('variant-add-vector').onclick=()=>numericVector(false);
  $('variant-remove-vector').onclick=()=>numericVector(true);

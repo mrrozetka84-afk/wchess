@@ -1,3 +1,4 @@
+import { animateMove, motionAllowed } from './motion.js';
 import { MOD_PIECES, MOD_IDS, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
 import { createVariantUI } from './variant-ui.js';
 import { tr, language, localizeStatic, switchLanguage } from './locale.js';
@@ -903,7 +904,7 @@ function playEffects(before,m){
 }
 function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,valid){
   layer.replaceChildren();
-  const motion=!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const motion=motionAllowed();
   const cell=i=>boardEl.children[viewIndex(i)];
   function effect(i,kind,tint){
     const node=document.createElement('span'),v=viewIndex(i);
@@ -912,22 +913,10 @@ function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,vali
     if(tint)node.style.setProperty('--tint',tint);
     layer.append(node);return node;
   }
-  function slide(from,to){
-    const a=viewIndex(from),b=viewIndex(to),el=cell(to);
-    el.style.setProperty('--dx',(a%8-b%8)*100+'%');
-    el.style.setProperty('--dy',((a>>3)-(b>>3))*100+'%');
-    el.classList.add('arriving');
-  }
   if(m&&motion){
-    if(m.from>=0)slide(m.from,m.to);
-    else if(position.board[m.to])cell(m.to).classList.add('placed');
-    if(m.castle)slide(rookSquare(m),(m.from+m.to)/2);
-    if(m.promo)cell(m.to).classList.add('promoted');
-    const lost=m.ep?(m.from&56)+m.to%8:m.to, victim=before.board[lost];
-    if(victim){
-      effect(lost,'fx-ghost').append(chessPiece(victim.toLowerCase(),engine.color(victim)));
-      effect(lost,'fx-ring','#f4e3ba');
-    }
+    animateMove(boardEl,before,m,chessPiece,viewIndex);
+    const lost=m.ep?(m.from&56)+m.to%8:m.to;
+    if(before.board[lost])effect(lost,'fx-ring','#f4e3ba');
     if(m.castle||m.promo)effect(m.to,'fx-ring','#ffe39b');
   }
   if(!valid)return;
@@ -1020,11 +1009,13 @@ planLayer.onpointermove=e=>{
 planLayer.onpointerup=e=>{
   if(stroke?.id!==e.pointerId)return;
   const to=markSquare(e),key=stroke.from+'-'+to;
+  const removed=marks.get(key)?.color===stroke.color;
   if(to>=0){
-    if(marks.get(key)?.color===stroke.color)marks.delete(key);
+    if(removed)marks.delete(key);
     else marks.set(key,{...stroke,to});
   }
   stroke=null;drawMarks();
+  if(!removed&&to>=0)planLayer.children[[...marks.keys()].indexOf(key)]?.classList.add('mark-ink');
 };
 planLayer.onlostpointercapture=planLayer.onpointercancel=e=>{
   if(stroke?.id===e.pointerId){stroke=null;drawMarks()}
@@ -1218,7 +1209,7 @@ function goToMove(n){
   cancelBot();
   clearPlan();
   resetPlanner();
-  const f=timeline[n];
+  const oldPly=history.length, f=timeline[n];
   ({position,lastMove,result,report,lastEvent,endingSeen}=f);
   chatter=f.chatter.slice();said=new Map(f.said);
   history=timeline.slice(1,n+1).map(x=>x.san);
@@ -1226,6 +1217,10 @@ function goToMove(n){
   selected=-1;pendingPromotion=null;lesson=null;
   legalMoves=engine.legal(position);
   $('board-fx').replaceChildren();displayTalk();render();
+  if(Math.abs(oldPly-n)===1){
+    const from=timeline[Math.min(oldPly,n)],to=timeline[Math.max(oldPly,n)];
+    animateMove(boardEl,from.position,to.lastMove,chessPiece,viewIndex,n<oldPly);
+  }
   if(n===timeline.length-1&&!result&&position.turn!==playerSide)scheduleBot();
 }
 const moveKeys={ArrowLeft:()=>history.length-1,ArrowRight:()=>history.length+1,Home:()=>0,End:()=>timeline.length-1};
@@ -1386,6 +1381,7 @@ function renderHistory(){
     }
   }
   const el=$('history'),rows=[];
+  const added=n>0&&n>Number(el.dataset.ply||0);el.dataset.ply=String(n);
   for(let i=0;i<end;i+=2){
     const row=document.createElement('div');row.className='history-row';
     const number=document.createElement('span');number.className='history-number';number.textContent=(i/2+1)+'.';
@@ -1393,6 +1389,7 @@ function renderHistory(){
     for(let j=i+1;j<=Math.min(i+2,end);j++){
       const move=document.createElement(online?'span':'button');
       move.textContent=online?history[j-1]:timeline[j].san;
+      if(added&&j===n)move.classList.add('new-move');
       if(!online){
         move.type='button';move.onclick=()=>goToMove(j);
         if(n===j)move.setAttribute('aria-current','true');
@@ -1515,7 +1512,7 @@ $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');retur
 let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
-let watching='',matchId='',friendStamp='',lastDuel='';
+let watching='',matchId='',friendStamp='',lastDuel='',watchedFrame=null;
 let searching=false,searchRequested=false;
 function stopOnline(){
  variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
@@ -1524,7 +1521,7 @@ function stopOnline(){
    queue=queue.then(()=>fetch(endpoint('cancelSearch'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancelSearch'}),keepalive:true,signal:AbortSignal.timeout(8000)})).catch(()=>{});
  }
  searching=searchRequested=false;
- watching=matchId=friendStamp=lastDuel='';
+ watching=matchId=friendStamp=lastDuel='';watchedFrame=null;
  $('watch-view').hidden=true;$('watch-board').replaceChildren();
  epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
  if(online){
@@ -1595,6 +1592,9 @@ function displayFriends(data,action){
      if(p)cell.append(chessPiece(p.toLowerCase(),engine.color(p)));
      return cell;
    }));
+   if(watchedFrame?.code===v.code&&watchedFrame.ply+1===v.ply)
+     animateMove($('watch-board'),watchedFrame.pos,v.last,chessPiece);
+   watchedFrame=v;
    return;
  }
  if(action==='invite')$('friend-nick').value='';
@@ -1733,7 +1733,8 @@ $('resume-room').onclick=()=>{if(room?.b)syncMatch(room)};
 const showcase=(()=>{
  const games=[["Fishing Pole","e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 hxg4 hxg4 Ne1 Qh4 f3 g3 d4 Qh1#"],["Budapest Gambit","d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7 a3 Ngxe5 axb4 Nd3#"],["Légal’s Mate","e4 e5 Nf3 Nc6 Bc4 d6 d3 a6 a4 Bg4 Nc3 h6 h3 Bh5 Nxe5 Bxd1 Bxf7+ Ke7 Nd5#"],["Blackburne Shilling","e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#"],["Englund Gambit","d4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4 Qd2 Bxc3 Qxc3 Qc1#"],["Ruy Lopez","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O b5 Bb3 Ng4 h3 h5 hxg4 hxg4 Ne1 Qh4 f3 g3 d4 Qh1#"]];
  const box=$('showcase'),board=$('screen-board'),list=$('screen-list'),play=$('screen-play');
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=media.matches;
+ media.addEventListener?.('change',()=>{if(media.matches){paused=true;schedule()}});
  let frames=[],index=-1,ply=0,timer,paused=reduced,buttons=[];
  function schedule(){
    clearTimeout(timer);
@@ -1744,6 +1745,7 @@ const showcase=(()=>{
    },ply===frames.length-1?4400:1350);
  }
  function draw(at,animate=false){
+   const oldPly=ply;
    ply=at;
    const {pos,m}=frames[ply],end=ply===frames.length-1;
    const status=end?(pos.turn==='w'?tr('Чёрные'):tr('Белые'))+tr(' ставят мат'):tr('Ход ')+Math.max(1,Math.ceil(ply/2))+tr(' из ')+Math.ceil((frames.length-1)/2)+' · '+(pos.turn==='w'?tr('Белые'):tr('Чёрные'))+tr(' ходят');
@@ -1760,10 +1762,9 @@ const showcase=(()=>{
      return cell;
    });
    board.replaceChildren(...squares);
-   if(animate&&m&&!reduced){
-     const slide=(a,b)=>squares[b].firstChild.animate([{transform:'translate('+((a%8-b%8)*100)+'%,'+((Math.floor(a/8)-Math.floor(b/8))*100)+'%)',zIndex:3},{transform:'none',zIndex:3}],{duration:280,easing:'ease-out'});
-     slide(m.from,m.to);
-     if(m.castle)slide(m.from+(m.castle==='k'?3:-4),m.from+(m.castle==='k'?1:-1));
+   if(animate&&Math.abs(oldPly-ply)===1){
+     const prev=frames[Math.min(oldPly,ply)],next=frames[Math.max(oldPly,ply)];
+     animateMove(board,prev.pos,next.m,chessPiece,undefined,ply<oldPly);
    }
    buttons.forEach((b,i)=>b.toggleAttribute('aria-current',i+1===ply));
    if(ply)list.scrollTop=buttons[ply-1].offsetTop-list.clientHeight/2;else list.scrollTop=0;
@@ -1771,7 +1772,7 @@ const showcase=(()=>{
    $('screen-forward').disabled=end;
    schedule();
  }
- function seek(at){paused=true;draw(at)}
+ function seek(at){paused=true;draw(at,true)}
  function next(){
    index=index<0?Math.floor(Math.random()*games.length):(index+1+Math.floor(Math.random()*(games.length-1)))%games.length;
    const [name,line]=games[index];

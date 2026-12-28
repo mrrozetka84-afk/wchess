@@ -1,0 +1,121 @@
+/* Keep the board geometry and pointer targets fixed during every move. */
+.board .square.in-flight { z-index: 3; overflow: visible }
+.board .in-flight .piece { pointer-events: none }
+.board .square .taken-piece { z-index: 0; pointer-events: none }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root { --settle: cubic-bezier(.2,.72,.24,1) }
+
+  /* Only newly displayed sections enter. Polling updates keep their place. */
+  .content > section:not([hidden]), .variant-panel:not([hidden]) {
+    animation: panel-in 235ms var(--settle) backwards;
+  }
+  .navigation .nav-button[aria-current]::after {
+    animation: underline-in 220ms var(--settle) backwards;
+  }
+  .nav-button svg, .quick-play button span:last-child, .bot-symbol, .bot-play,
+  .skin-card, .palette img, .variant-palette img {
+    transition: transform 200ms var(--settle), border-color 200ms, box-shadow 200ms;
+  }
+  #bot-grid .bot-card {
+    animation: card-in 240ms var(--delay,0ms) var(--settle) backwards;
+    transition: background-color 160ms, border-color 160ms, transform 180ms var(--settle);
+  }
+  #skin-list .skin-card { animation: card-in 240ms var(--settle) backwards }
+  #skin-list .skin-card:nth-child(2) { animation-delay: 45ms }
+  #skin-list .skin-card:nth-child(3) { animation-delay: 90ms }
+  #match-search-status::before {
+    content: ""; display: inline-block; vertical-align: -.1em; margin-right: .65em;
+    width: .85em; height: .85em; border-radius: 50%;
+    border: 2px solid #9bc7f543; border-top-color: var(--accent);
+    animation: search-spin 920ms linear infinite;
+  }
+  #match-search:not([hidden]), #waiting:not([hidden]), #friend-info:not(:empty),
+  #skin-message:not(:empty), #premove-cancel:not([hidden]), #reward:not(:empty) {
+    animation: line-in 185ms var(--settle) backwards;
+  }
+  .variant-moves .vector-edited { animation: vector-tap 290ms ease-out }
+  .variant-palette [aria-pressed=true] img, .palette [aria-pressed=true] img {
+    transform: translateY(-4%) scale(1.05);
+  }
+  .variant-rule-row, .friend-row { animation: line-in 180ms var(--settle) backwards }
+
+  /* Selection and move hints react immediately, including on touchscreens. */
+  .board .square.selected .piece {
+    animation: lift-piece 155ms var(--settle) both;
+  }
+  .board .square.legal:not(.castling):not(.passant)::after,
+  .board .square.capture:not(.castling):not(.passant)::after {
+    animation: show-target 170ms var(--settle) backwards;
+  }
+  #board .queued-target .piece { animation: queued 200ms var(--settle) }
+  #plan-layer .mark-ink { animation: ink 210ms ease-out }
+  .player-bar .turn-dot { transition: background-color 160ms }
+  .player-bar.active .turn-dot { animation: turn-on 420ms ease-out }
+  #round-clock { animation: veil-in 160ms ease-out }
+  #round-clock span { animation: countdown 835ms var(--settle) both }
+  .promotion:not([hidden]) { animation: veil-in 145ms ease-out }
+  .promotion .choices button { animation: card-in 195ms var(--settle) backwards }
+  .promotion .choices button:nth-child(2) { animation-delay: 25ms }
+  .promotion .choices button:nth-child(3) { animation-delay: 50ms }
+  .promotion .choices button:nth-child(4) { animation-delay: 75ms }
+  #talk p, .history-row .new-move, #screen-list [aria-current] {
+    animation: line-in 190ms var(--settle) backwards;
+  }
+  #outcome:not([hidden]) { animation: card-in 300ms 145ms var(--settle) backwards }
+  #game .game-panel, #sandbox .editor-tools { animation: line-in 230ms 70ms var(--settle) backwards }
+  .fx-ring { animation-duration: 470ms; border-width: 2px; box-shadow: none }
+  .fx-spark { border-radius: 2px }
+  .fx-title { animation-timing-function: var(--settle) }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-button:hover svg { transform: translateY(-2px) }
+    .quick-play button:hover span:last-child { transform: translate(2px,-2px) }
+    #bot-grid .bot-card:hover:not(:active) { transform: translateY(-2px) }
+    .bot-card:hover .bot-symbol, .palette button:hover img,
+    .variant-palette button:hover img { transform: scale(1.055) }
+    .bot-card:hover .bot-play { transform: translateX(-3px) }
+    .skin-card:hover { transform: translateY(-2px) }
+  }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(7px) }
+  to { opacity: 1; transform: none }
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98) }
+  to { opacity: 1; transform: none }
+}
+@keyframes line-in {
+  from { opacity: 0; transform: translateY(4px) }
+  to { opacity: 1; transform: none }
+}
+@keyframes underline-in { from { transform: scaleX(.24); opacity: .35 } }
+@keyframes search-spin { to { transform: rotate(360deg) } }
+@keyframes vector-tap {
+  from { box-shadow: inset 0 0 0 2px #e9f5ff; transform: scale(.78) }
+  to { box-shadow: inset 0 0 0 0 transparent; transform: none }
+}
+@keyframes lift-piece {
+  from { transform: none }
+  75% { transform: translateY(-7%) scale(1.07) }
+  to { transform: translateY(-5%) scale(1.05) }
+}
+@keyframes show-target {
+  from { opacity: .2; transform: scale(.58) }
+  74% { transform: scale(1.08) }
+  to { opacity: 1; transform: none }
+}
+@keyframes queued { 50% { transform: translateY(-4%) scale(1.04) } }
+@keyframes ink { from { opacity: .4 } 45% { opacity: 1 } }
+@keyframes turn-on {
+  from { box-shadow: 0 0 0 0 #9bc7f587 }
+  to { box-shadow: 0 0 0 8px #9bc7f500 }
+}
+@keyframes veil-in { from { opacity: 0 } }
+@keyframes countdown {
+  0% { opacity: 0; transform: scale(1.32) }
+  22% { opacity: 1; transform: scale(.96) }
+  35%,75% { opacity: 1; transform: scale(1) }
+  100% { opacity: .8; transform: scale(.94) }
+}
