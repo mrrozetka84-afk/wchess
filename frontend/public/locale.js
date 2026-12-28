@@ -368,7 +368,7 @@ export const language = (() => {
 })();
 export function tr(value, lang=language) {
   if(typeof value!=='string')return value;
-  if(lang==='ru')return ({'Invalid game':'Недопустимая партия','Game already ended':'Партия уже закончилась','Invalid move':'Недопустимый ход','No win':'Нет победы'})[value]??value;
+  if(lang==='ru')return ({'Invalid custom rules':'Некорректные правила','Exactly one king per side is required':'Нужен ровно один король с каждой стороны','Invalid custom move':'Некорректный ход фигуры','Every placed custom piece needs a move':'Задай хотя бы один ход каждой выставленной модовой фигуре','Invalid starting position':'Недопустимая стартовая позиция (шах или партия уже завершена)','Rules are locked':'Правила уже заблокированы','Invalid game':'Недопустимая партия','Game already ended':'Партия уже закончилась','Invalid move':'Недопустимый ход','No win':'Нет победы'})[value]??value;
   const key=value.trim();
   return Object.hasOwn(messages,key)?value.replace(key,messages[key]):value;
 }

@@ -1,3 +1,5 @@
+import { MOD_PIECES, MOD_IDS, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
+import { createVariantUI } from './variant-ui.js';
 import { tr, language, localizeStatic, switchLanguage } from './locale.js';
 import { ChessEngine } from './engine.js';
 import { endpoint, pages } from './routes.js';
@@ -122,7 +124,7 @@ function classicPiece(type,side){
 function pieceSource(type,side,skin){
   const key=skin+side+type;
   if(!pieceImages[key]){
-    const svg=skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
+    const svg=Object.hasOwn(MOD_PIECES,type)?variantPieceSVG(type,side):skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
     pieceImages[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   }
   return pieceImages[key];
@@ -199,6 +201,7 @@ function cancelBot(){
 }
 let training=false, lesson=null, report=null;
 const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
+for(const id of MOD_IDS)ruPiece[id]=modPieceName(id,language);
 const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('ладью'),q:tr('ферзя')};
 function moveText(pos,m){
  const pt=pos.board[m.from].toLowerCase();
@@ -1072,6 +1075,10 @@ function futureMoves(from){
   if(engine.color(piece)!==playerSide)return [];
   const moves=[],type=piece.toLowerCase(),r=from>>3,c=from%8;
   const dir=playerSide==='w'?-1:1;
+  if(position.mods&&Object.hasOwn(position.mods,type)){
+    const targets=new Set();customTargets(Array(64).fill(null),from,playerSide,position.mods[type],to=>{targets.add(to);return false});
+    return [...targets].map(to=>({from,to}));
+  }
   for(let to=0;to<64;to++){
     if(from===to)continue;
     const dr=(to>>3)-r,dc=to%8-c,x=Math.abs(dc),y=Math.abs(dr);
@@ -1162,7 +1169,7 @@ function renderBoard(){
     }
     if(selected>=0&&choices.some(m=>m.from===selected&&m.to===i))button.classList.add(p?'capture':'legal');
     button.dataset.square=String(i);
-    button.setAttribute('aria-label',engine.square(i)+(p?' '+(engine.color(p)==='w'?'White ':'Black ')+pieceName[p.toLowerCase()]:' empty'));
+    button.setAttribute('aria-label',engine.square(i)+(p?' '+(engine.color(p)==='w'?'White ':'Black ')+(modPieceName(p.toLowerCase(),language)||pieceName[p.toLowerCase()]):' empty'));
     if(p)button.append(chessPiece(p.toLowerCase(),engine.color(p)));
     if(view%8===0){const coord=document.createElement('span');coord.className='coord rank';coord.textContent=String(8-r);button.append(coord);}
     if(view>=56){const coord=document.createElement('span');coord.className='coord file';coord.textContent='abcdefgh'[c];button.append(coord);}
@@ -1366,7 +1373,7 @@ function openingName(moves,positions){
  return name;
 }
 function renderHistory(){
-  $('opening').textContent=tr(openingName(history,keys));
+  $('opening').textContent=position.mods?(language==='ru'?'Модифицированная партия':'Modified game'):tr(openingName(history,keys));
   const n=history.length,end=online?n:timeline.length-1;
   if(!online){
     $('move-index').textContent=n+' / '+end;
@@ -1511,6 +1518,7 @@ function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidde
 let watching='',matchId='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;
 function stopOnline(){
+ variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
  if(searching||searchRequested){
    // Serialize cancellation after any pending find request; ignore the old page response.
    queue=queue.then(()=>fetch(endpoint('cancelSearch'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancelSearch'}),keepalive:true,signal:AbortSignal.timeout(8000)})).catch(()=>{});
@@ -1636,7 +1644,10 @@ function displayRoom(data,action){
  if(!panel.hidden){displayFriends(data,action);return}
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
- if(!account){searching=searchRequested=false;return}
+ if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
+ if(data.offer){variantUI.showOffer(data.offer);return}
+ if(action==='join')variantUI.dismiss();
+ if(action==='create'||action==='setRules'){variantUI.close();variantUI.dismiss()}
  const wasSearching=searching||searchRequested;
  searching=!!data.searching;
  searchRequested=false;
@@ -1647,6 +1658,7 @@ function displayRoom(data,action){
  $('match-search').hidden=!searching;
  $('cancel-search').disabled=false;
  $('my-name').textContent=account;
+ $('edit-room-rules').hidden=!g||!!g.b||g.result||g.w!==account;
  $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
  $('new-room').hidden=active||searching;
  $('resume-room').hidden=!g?.b||searching;
@@ -1659,11 +1671,15 @@ function syncMatch(g){
  if(seen===stamp)return;
  const first=!online,previous=position;
  if(first){
+  variantUI.close();variantUI.dismiss();
+  $('variant-game-rules').hidden=!g.variant;
+  variantUI.renderRules($('variant-game-list'),g.variant);
+
   savedTraining=training;training=false;online=true;game.classList.add('online');$('lobby').hidden=true;
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
   startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400},true);
-  $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
+  $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.variant?(language==='ru'?'Модовая игра':'Custom game')+' · '+g.code:g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
   $('choose-other').textContent=tr('← Лобби');
  }
  if(g.result)stopClock();
@@ -1690,6 +1706,7 @@ function requestRoom(action,extra={}){
  const data=await response.json();if(generation!==epoch)return;
  if(!response.ok){
    if(action==='watch'){showPage('friends')}
+   if(action==='create'||action==='setRules')$('variant-error').textContent=tr(data.error);
    errorMsg(data.error);return
  }
  if(!['friends','watch','state','matchStatus'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
@@ -1705,6 +1722,9 @@ $('find-match').onclick=()=>{
  searchRequested=true;$('find-match').disabled=true;requestRoom('findMatch');
 };
 $('cancel-search').onclick=()=>{$('cancel-search').disabled=true;requestRoom('cancelSearch')};
+const variantUI=createVariantUI(chessPiece,(variant,editing)=>requestRoom(editing?'setRules':'create',{variant}),offer=>requestRoom('join',{code:offer.code,acceptRules:offer.rulesVersion}));
+$('custom-room').onclick=()=>variantUI.open();
+$('edit-room-rules').onclick=()=>{if(room&&!room.b)variantUI.open(room.variant,true)};
 $('create-room').onclick=()=>requestRoom('create');
 $('join-room').onclick=()=>requestRoom('join',{code:$('join-code').value});
 $('cancel-room').onclick=()=>requestRoom('cancel');

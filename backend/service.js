@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { ChessEngine } from '../frontend/public/engine.js';
+import { normalizeVariant, variantPosition } from '../frontend/public/variants.js';
 import { groups } from '../frontend/public/routes.js';
 import { transaction } from './database.js';
 import { skins, defaultSkin } from '../frontend/public/skins.js';
@@ -119,13 +120,19 @@ export function service(db, repo, days=30) {
    do {code=random(5).toUpperCase()} while(room(code));
    return code;
  }
+ function configureVariant(g,input){
+   let config,pos;
+   try{config=normalizeVariant(input);pos=variantPosition(config)}catch(e){fail(e.message)}
+   if(E.check(pos,'w')||E.check(pos,'b')||E.outcome(pos,[E.key(pos)]))fail('Invalid starting position');
+   g.variant=config;g.rulesVersion=random(16);g.pos=pos;g.keys=[E.key(pos)];
+ }
  function save(g){
   if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
-  if(g.b && g.result?.winner) g.result.rewardAmount = WIN_COINS;
+  if(g.b && !g.variant && g.result?.winner) g.result.rewardAmount = WIN_COINS;
   repo.saveRoom(g);
   // A reserved player can no longer be paired by matchmaking.
   for(const name of [g.w,g.b])if(name)run('DELETE FROM matchmaking WHERE name=?',name);
-  if(g.b && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
+  if(g.b && !g.variant && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
   if(!g.moves.length&&!g.result)for(const n of [g.w,g.b])if(n)
     run('UPDATE friends SET challenger=NULL,expires=NULL WHERE lo=? OR hi=?',n,n);
  }
@@ -225,10 +232,17 @@ export function service(db, repo, days=30) {
      }else if(a==='create'){
      if(playing(name))fail('Уже есть активная партия');
      const code=newCode(),pos=E.initial();
-     g={code,w:name,b:null,pos,keys:[E.key(pos)],moves:[],result:null};save(g);
+     g={code,w:name,b:null,pos,keys:[E.key(pos)],moves:[],result:null};if(d.variant!==undefined)configureVariant(g,d.variant);save(g);
+     }else if(a==='setRules'){
+     if(!g||g.code!==d.code||g.w!==name||g.b||g.result||g.matchmade||g.duel)fail('Rules are locked',409);
+     configureVariant(g,d.variant);save(g);
      }else if(a==='join'){
      const other=room(String(d.code||'').trim().toUpperCase());
      if(!other||other.b||other.result||other.w===name||playing(name))fail('Комната недоступна или ты уже в игре');
+     if(other.variant&&d.acceptRules!==other.rulesVersion){
+       run('DELETE FROM matchmaking WHERE name=?',name);
+       return {name,guest:visitor,game:g,offer:{code:other.code,host:other.w,variant:other.variant,rulesVersion:other.rulesVersion},searching:false,serverNow:Date.now(),...wallet(name)};
+     }
      g=other;g.b=name;save(g);
      }else if(['move','resign','claim','cancel'].includes(a)){
      if(!g||g.code!==d.code||g.result||g.moves.length!==d.ply||![g.w,g.b].includes(name))fail('Позиция изменилась',409);

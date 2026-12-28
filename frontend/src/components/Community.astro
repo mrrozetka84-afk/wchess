@@ -11,13 +11,38 @@
 <form id="auth-box" hidden><label><span data-ru="Ник">Username</span><input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label><span data-ru="Пароль">Password</span><input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="At least 10 characters" data-ru-placeholder="Минимум 10 символов"></label>
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong></p>
-<div id="room-options"><div id="waiting" hidden><span data-ru="Код комнаты">Room code</span> <strong id="room-id"></strong><p><span data-ru="Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.">Send the code to a friend. You play White. The game starts when your friend joins.</span></p><button id="cancel-room" class="action"><span data-ru="Закрыть комнату">Close room</span></button></div>
+<div id="room-options"><div id="waiting" hidden><span data-ru="Код комнаты">Room code</span> <strong id="room-id"></strong><p><span data-ru="Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.">Send the code to a friend. You play White. The game starts when your friend joins.</span></p><button id="edit-room-rules" type="button" class="action"><span data-ru="Изменить правила">Edit rules</span></button> <button id="cancel-room" class="action"><span data-ru="Закрыть комнату">Close room</span></button></div>
 <button id="resume-room" class="action primary" hidden><span data-ru="Продолжить партию">Resume game</span></button>
 <div id="matchmaking" class="matchmaking">
   <button id="find-match" type="button" class="action primary"><span data-ru="Найти соперника">Find opponent</span></button>
   <div id="match-search" hidden><p id="match-search-status" role="status" aria-live="polite"><span data-ru="Поиск соперника…">Searching for opponent…</span></p><button id="cancel-search" type="button" class="action"><span data-ru="Отменить поиск">Cancel search</span></button></div>
 </div>
-<div id="new-room"><button id="create-room" class="action primary"><span data-ru="Создать комнату">Create room</span></button><p><span data-ru="Или введи код от друга">Or enter a friend&#x27;s code</span></p><input id="join-code" maxlength="10" aria-label="Room code" data-ru-aria-label="Код комнаты" placeholder="Room code" data-ru-placeholder="Код комнаты"><button class="action" id="join-room"><span data-ru="Присоединиться">Join</span></button></div></div>
+<div id="new-room"><button id="custom-room" type="button" class="action"><span data-ru="Создать модовую комнату">Create custom room</span></button> <button id="create-room" class="action primary"><span data-ru="Создать комнату">Create room</span></button><p><span data-ru="Или введи код от друга">Or enter a friend&#x27;s code</span></p><input id="join-code" maxlength="10" aria-label="Room code" data-ru-aria-label="Код комнаты" placeholder="Room code" data-ru-placeholder="Код комнаты"><button class="action" id="join-room"><span data-ru="Присоединиться">Join</span></button></div></div>
+<section id="variant-editor" class="variant-panel" hidden aria-labelledby="variant-editor-title">
+ <h2 id="variant-editor-title"><span data-ru="Правила модовой партии">Custom game rules</span></h2>
+ <p><span data-ru="Расставляй фигуры на трёх нижних рядах. Соперник получит зеркальную позицию. Рокировка отключена, победа по мату. Wcoin не начисляются.">Place pieces on the bottom three ranks. Your opponent receives a mirrored setup. Castling is off, checkmate wins, and Wcoin are not awarded.</span></p>
+ <div class="variant-layout">
+  <div><h3><span data-ru="Стартовая позиция">Starting position</span></h3><div id="variant-board" class="variant-board"></div><div class="variant-actions"><button class="action" id="variant-reset" type="button"><span data-ru="Начальная позиция">Starting position</span></button><button class="action" id="variant-clear" type="button"><span data-ru="Очистить">Clear</span></button></div><div id="variant-palette" class="variant-palette"></div></div>
+  <div><h3><span data-ru="Ходы фигур">Piece movement</span></h3><label for="variant-type"><span data-ru="Модовая фигура">Custom piece</span></label> <select id="variant-type"></select>
+  <p class="variant-hint"><span data-ru="↑ вперёд. Нажми клетку: прыжок → луч (только соседние клетки) → удалить. Зеркально для чёрных.">↑ Forward. Tap a square: jump → ray (adjacent squares only) → remove. Mirrored for Black.</span></p>
+  <div class="variant-coordinate-form">
+   <label><span data-ru="Вперёд (−7…7)">Forward (−7…7)</span><input id="variant-forward" type="number" min="-7" max="7" step="1" value="1"></label>
+   <label><span data-ru="Вправо (−7…7)">Right (−7…7)</span><input id="variant-right" type="number" min="-7" max="7" step="1" value="0"></label>
+   <label><span data-ru="Тип хода">Move type</span><select id="variant-move-mode"><option value="0" data-ru="Прыжок">Jump</option><option value="1" data-ru="Луч">Ray</option></select></label>
+   <button class="action" type="button" id="variant-add-vector"><span data-ru="Задать">Set move</span></button><button class="action" type="button" id="variant-remove-vector"><span data-ru="Удалить">Remove</span></button>
+  </div><div id="variant-moves" class="variant-moves" role="group" aria-label="Movement grid" data-ru-aria-label="Сетка ходов"></div><div class="variant-key"><span data-ru="● Прыжок">● Jump</span><span data-ru="↗ Луч">↗ Ray</span></div>
+  <div class="variant-actions"><button type="button" class="action" id="variant-default-moves"><span data-ru="Ходы по умолчанию">Reset movement</span></button><button type="button" class="action" id="variant-clear-moves"><span data-ru="Очистить ходы">Clear moves</span></button></div>
+  </div>
+ </div>
+ <p id="variant-error" role="alert"></p>
+ <div class="variant-actions"><button type="button" class="action primary" id="variant-save"></button><button type="button" class="action" id="variant-close"><span data-ru="Отмена">Cancel</span></button></div>
+</section>
+<section id="variant-offer" class="variant-panel" hidden aria-labelledby="variant-offer-title">
+ <h2 id="variant-offer-title"><span data-ru="Внимание: модифицированная партия">Warning: modified game</span></h2>
+ <p id="variant-offer-host"></p><p><span data-ru="Проверь позицию и ходы фигур. После согласия правила изменить нельзя. За такую партию Wcoin не начисляются. Рокировка отключена.">Review the setup and piece moves. Once accepted, rules are locked. This game does not award Wcoin. Castling is disabled.</span></p>
+ <div id="variant-offer-board" class="variant-board"></div><div id="variant-offer-rules"></div>
+ <div class="variant-actions"><button type="button" id="variant-accept" class="action primary"><span data-ru="Принять и играть">Accept and play</span></button><button type="button" id="variant-decline" class="action"><span data-ru="Отказаться">Decline</span></button></div>
+</section>
 <button class="action" id="logout-room"><span data-ru="Выйти из аккаунта">Sign out</span></button></div></section>
 <section class="page" hidden>
         <h1 id="page-title"></h1>

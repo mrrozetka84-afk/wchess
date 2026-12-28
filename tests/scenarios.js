@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../backend/database.js';
 import { service } from '../backend/service.js';
+import { MOD_IDS, defaultVariant, normalizeVariant, variantPosition } from '../frontend/public/variants.js';
 import { ChessEngine } from '../frontend/public/engine.js';
 
 export async function scenarios(Database, repository) {
@@ -119,6 +120,56 @@ export async function scenarios(Database, repository) {
     await c.run('logout');
     assert.equal(db.prepare('SELECT count(*) AS n FROM matchmaking').get().n,0);
     await c.run('login',{name:'carol',password});
+    // Custom rooms: validated mirrored setup, explicit consent, immutable rules.
+    assert.equal(MOD_IDS.length,20);
+    const variant=defaultVariant();
+    variant.layout[16]='a';
+    variant.rules.a=[[3,0,0],[1,0,1],[2,0,0]];
+    const normalized=normalizeVariant(variant),vpos=variantPosition(normalized),V=ChessEngine();
+    assert.equal(vpos.board[56],'A');assert.equal(vpos.board[0],'a');
+    assert.equal(vpos.board.slice(24,40).filter(Boolean).length,0);
+    assert.ok(V.legal(vpos).some(m=>m.from===56&&m.to===32));
+    assert.ok(!V.legal(vpos).some(m=>m.from===56&&m.to===48));
+    const after=V.make(vpos,V.legal(vpos).find(m=>m.from===56&&m.to===32));
+    assert.equal(after.board[32],'A');assert.ok(after.mods);
+    assert.ok(V.legal(after).some(m=>m.from===0&&m.to===24));
+    const attackPos={...vpos,board:Array(64).fill(null),mods:{a:[[1,0,1],[2,0,0]]}};
+    attackPos.board[60]='K';attackPos.board[4]='k';attackPos.board[28]='A';
+    assert.equal(V.check(attackPos,'b'),true);
+    attackPos.board[12]='p';
+    assert.equal(V.check(attackPos,'b'),false);
+    assert.ok(V.legal(attackPos).filter(m=>m.from===28&&m.to===12).length===1);
+    assert.ok(!V.legal(attackPos).some(m=>m.from===28&&m.to===4));
+    const invalid=defaultVariant();invalid.layout[20]=null;
+    await assert.rejects(a.run('create',{variant:invalid}),{status:400});
+    const mod=await a.run('create',{variant});
+    const modCode=mod.game.code;
+    const offer=await b.run('join',{code:modCode});
+    assert.ok(offer.offer);assert.equal((await a.run('state')).game.b,null);
+    assert.ok(!(await b.run('state')).game?.variant);
+    const revised=structuredClone(variant);revised.rules.a.push([3,1,0]);
+    const changed=await a.run('setRules',{code:modCode,variant:revised});
+    assert.notEqual(changed.game.rulesVersion,offer.offer.rulesVersion);
+    const stale=await b.run('join',{code:modCode,acceptRules:offer.offer.rulesVersion});
+    assert.equal(stale.offer.rulesVersion,changed.game.rulesVersion);
+    assert.equal((await a.run('state')).game.b,null);
+    const accepted=await b.run('join',{code:modCode,acceptRules:stale.offer.rulesVersion});
+    assert.equal(accepted.game.b,'борис');assert.ok(accepted.game.variant);
+    await assert.rejects(a.run('setRules',{code:modCode,variant}),{status:409});
+    await assert.rejects(b.run('setRules',{code:modCode,variant}),{status:409});
+    db.exec("UPDATE rooms SET data=json_set(data,'$.startsAt',0)");
+    await assert.rejects(a.run('move',{code:modCode,ply:0,from:56,to:55}),{status:400});
+    const moved=await a.run('move',{code:modCode,ply:0,from:56,to:32});
+    assert.equal(moved.game.pos.board[32],'A');assert.equal(moved.game.pos.mods.a.length,4);
+    db.close();open();
+    const resumed=await b.run('state');
+    assert.equal(resumed.game.pos.board[32],'A');
+    assert.equal(resumed.game.pos.mods.a.length,4);
+    await b.run('move',{code:modCode,ply:1,from:0,to:24});
+    const balanceBefore=(await a.run('inbox')).balance;
+    const modEnded=await b.run('resign',{code:modCode,ply:2});
+    assert.equal(modEnded.game.result.rewardAmount,undefined);
+    assert.equal((await a.run('inbox')).balance,balanceBefore);
     await a.run('challenge',{peer:'carol'});
     assert.ok((await c.run('duel',{peer:'alice'})).game.duel);
     db.exec('UPDATE sessions SET expires=0');
@@ -128,7 +179,7 @@ export async function scenarios(Database, repository) {
     const E=ChessEngine();
     function perft(pos,n){return n?E.legal(pos).reduce((sum,m)=>sum+perft(E.make(pos,m),n-1),0):1}
     assert.equal(perft(E.initial(),3),8902);
-    console.log('PASS: accounts, cookies, rooms, rollback, restore, friends, duel, rewards, matchmaking, integrity, perft');
+    console.log('PASS: accounts, cookies, rooms, rollback, restore, friends, duel, rewards, matchmaking, custom rooms, integrity, perft');
   } finally {
     db.close();
     rmSync(temp,{recursive:true,force:true});

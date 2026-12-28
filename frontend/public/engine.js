@@ -1,3 +1,4 @@
+import { customTargets } from './variants.js';
 export function ChessEngine() {
   const values = {p:100,n:320,b:335,r:500,q:900,k:0};
   const opposite = c => c === 'w' ? 'b' : 'w';
@@ -11,7 +12,7 @@ export function ChessEngine() {
   function initial() {
     return {board:[...'rnbqkbnrpppppppp',...Array(32).fill(null),...'PPPPPPPPRNBQKBNR'],turn:'w',rights:'KQkq',ep:-1,half:0,full:1};
   }
-  function attacked(b, i, by) {
+  function attacked(b, i, by, mods) {
     if (i < 0) return true;
     const r=i>>3,c=i%8;
     const pawnRow=r+(by==='w'?1:-1);
@@ -31,9 +32,12 @@ export function ChessEngine() {
         rr+=dr;cc+=dc;step++;
       }
     }
+    if(mods)for(let from=0;from<64;from++){
+      const piece=b[from];if(piece&&color(piece)===by&&mods[piece.toLowerCase()]&&customTargets(b,from,by,mods[piece.toLowerCase()],to=>to===i))return true;
+    }
     return false;
   }
-  function check(s, side=s.turn){return attacked(s.board,s.board.indexOf(side==='w'?'K':'k'),opposite(side));}
+  function check(s, side=s.turn){return attacked(s.board,s.board.indexOf(side==='w'?'K':'k'),opposite(side),s.mods);}
   function pseudo(s) {
     const b=s.board,side=s.turn, enemy=opposite(side), moves=[];
     const add=(from,to,extra={})=>{if(!b[to]||color(b[to])===enemy&&b[to].toLowerCase()!=='k')moves.push({from,to,...extra});};
@@ -57,11 +61,14 @@ export function ChessEngine() {
         if(t==='k'){
           const home=side==='w'?60:4, rook=side==='w'?'R':'r';
           if(i===home&&!check(s)){
-            const safe=j=>!attacked(b,j,enemy);
+            const safe=j=>!attacked(b,j,enemy,s.mods);
             if(s.rights.includes(side==='w'?'K':'k')&&b[home+3]===rook&&!b[home+1]&&!b[home+2]&&safe(home+1)&&safe(home+2))add(i,home+2,{castle:'k'});
             if(s.rights.includes(side==='w'?'Q':'q')&&b[home-4]===rook&&!b[home-1]&&!b[home-2]&&!b[home-3]&&safe(home-1)&&safe(home-2))add(i,home-2,{castle:'q'});
           }
         }
+      } else if(s.mods&&Object.hasOwn(s.mods,t)){
+        const targets=new Set();customTargets(b,i,side,s.mods[t],to=>{targets.add(to);return false});
+        for(const to of targets)add(i,to);
       } else {
         for(const [dr,dc] of t==='b'?diagonal:t==='r'?straight:all){
           let rr=r+dr,cc=c+dc;
@@ -82,7 +89,7 @@ export function ChessEngine() {
     for(const [sq,right,rook] of [[63,'K','R'],[56,'Q','R'],[7,'k','r'],[0,'q','r']]){
       if(m.from===sq&&p===rook||m.to===sq&&captured===rook)rights=rights.replace(right,'');
     }
-    return {board:b,turn:opposite(side),rights,ep:m.double?(m.from+m.to)/2:-1,half:p.toLowerCase()==='p'||captured||m.ep?0:s.half+1,full:s.full+(side==='b'?1:0)};
+    return {board:b,turn:opposite(side),rights,ep:m.double?(m.from+m.to)/2:-1,half:p.toLowerCase()==='p'||captured||m.ep?0:s.half+1,full:s.full+(side==='b'?1:0),...(s.mods?{mods:s.mods}:{})};
   }
   function legal(s){return pseudo(s).filter(m=>!check(make(s,m),s.turn));}
   function key(s){const ep=s.ep!==-1&&legal(s).some(m=>m.ep)?s.ep:-1;return s.board.map(p=>p||'.').join('')+' '+s.turn+' '+s.rights+' '+ep;}
