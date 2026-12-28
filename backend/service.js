@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { ChessEngine } from '../frontend/public/engine.js';
 import { groups } from '../frontend/public/routes.js';
 import { transaction } from './database.js';
+import { skins, defaultSkin } from '../frontend/public/skins.js';
 
 const E = ChessEngine();
 const random = n => crypto.randomBytes(n).toString('hex');
@@ -37,7 +38,12 @@ export function service(db, repo, days=30) {
   run('INSERT OR IGNORE INTO coin_rewards VALUES(?,?,?)',match,owner,WIN_COINS);
  }
  function wallet(owner){
-  return one('SELECT COALESCE(SUM(amount),0) AS balance FROM coin_rewards WHERE owner=?',owner);
+  const earned=one('SELECT COALESCE(SUM(amount),0) AS total FROM coin_rewards WHERE owner=?',owner).total;
+  const spent=one('SELECT COALESCE(SUM(amount),0) AS total FROM skin_purchases WHERE owner=?',owner).total;
+  const purchased=statement('SELECT skin FROM skin_purchases WHERE owner=?').all(owner).map(r=>r.skin);
+  const ownedSkins=skins.filter(s=>s.price===0 || purchased.includes(s.id)).map(s=>s.id);
+  const selection=one('SELECT skin FROM skin_selection WHERE owner=?',owner)?.skin;
+  return {balance:earned-spent,ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
  }
  // Local bot games supply a move list, never a coin amount.
  function botReward(owner,d){
@@ -161,6 +167,21 @@ export function service(db, repo, days=30) {
        repo.issue({token:hash(next),name,expires:Date.now()+lifetime*1000});
      });
      cookie('wc',next,lifetime);
+   }
+   if(a==='buySkin'||a==='equipSkin') {
+     const skin=skins.find(s=>s.id===d.skin);
+     if(!skin)fail('Набор не найден',404);
+     const owner=name||visitor;
+     return transaction(db,()=>{
+       const w=wallet(owner);
+       if(!w.ownedSkins.includes(skin.id)){
+         if(a!=='buySkin')fail('Сначала купи набор',403);
+         if(w.balance<skin.price)fail('Недостаточно Wcoin',409);
+         run('INSERT INTO skin_purchases(owner,skin,amount,purchased_at) VALUES(?,?,?,?)',owner,skin.id,skin.price,Date.now());
+       }
+       run('INSERT INTO skin_selection(owner,skin) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET skin=excluded.skin',owner,skin.id);
+       return {name,guest:visitor,...wallet(owner)};
+     });
    }
    if(a==='botWin') {
      throttle('bot:'+ip);

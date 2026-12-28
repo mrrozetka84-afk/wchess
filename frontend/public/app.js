@@ -1,5 +1,6 @@
 import { ChessEngine } from './engine.js';
 import { endpoint, pages } from './routes.js';
+import { skins, defaultSkin, flatPiece } from './skins.js';
 const engine=ChessEngine();
 const $=id=>document.getElementById(id);
 const names={multiplayer:'Multiplayer',sandbox:'Sandbox',friends:'Друзья',profile:'Profile'};
@@ -68,8 +69,9 @@ const silhouette={
   "k": "M15 73Q11 73 13 68L28 47L22 42Q15 42 16 35Q10 31 13 24Q16 15 35 14L32 8Q31 5 34 5H44Q47 5 46 8L43 14Q62 15 65 24Q68 31 62 35Q63 42 56 42L50 47L65 68Q67 73 63 73Z"
 };
 const pieceImages={};
-let activeSkin='standard';
-try{if(localStorage.getItem('wchess.pieces')==='classic')activeSkin='classic'}catch{}
+let activeSkin=defaultSkin,ownedSkins=new Set(skins.filter(s=>s.price===0).map(s=>s.id));
+let walletReady=false,skinPending=false,inboxPending=false,walletBalance=0;
+const skinButtons=new Map();
 function standardPiece(type,side){
   const white=side==='w',edge=white?'#292933':'#111218',detail=white?'#48474e':'#c0c3ca';
   const face=white?'#fffef9':'#41424a',shade=white?'#dddcd6':'#202127';
@@ -116,7 +118,7 @@ function classicPiece(type,side){
 function pieceSource(type,side,skin){
   const key=skin+side+type;
   if(!pieceImages[key]){
-    const svg=skin==='classic'?classicPiece(type,side):standardPiece(type,side);
+    const svg=skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
     pieceImages[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   }
   return pieceImages[key];
@@ -128,29 +130,58 @@ function chessPiece(type,side,skin=activeSkin){
   img.src=pieceSource(type,side,skin);
   return img;
 }
-function markSkin(){
-  for(const button of $('skin-list').querySelectorAll('button')){
-    const selected=button.dataset.skin===activeSkin;
-    button.setAttribute('aria-pressed',String(selected));
-    button.textContent=selected?'✓ Выбрано':'Выбрать';
+function applySkin(skin){
+  if(!ownedSkins.has(skin))skin=defaultSkin;
+  if(activeSkin===skin)return;
+  activeSkin=skin;
+  for(const img of document.querySelectorAll('img.piece[data-type]')){
+    if(!img.closest('.skin-preview'))img.src=pieceSource(img.dataset.type,img.dataset.side,skin);
   }
 }
-for(const [skin,title] of [['standard','Стандарт'],['classic','Wchess Classic']]){
+function markSkin(){
+  for(const skin of skins){
+    const button=skinButtons.get(skin.id);
+    if(!button)continue;
+    const selected=skin.id===activeSkin,owned=ownedSkins.has(skin.id);
+    button.setAttribute('aria-pressed',String(selected));
+    button.textContent=selected?'✓ Выбрано':owned?'Выбрать':'Купить · '+skin.price+' Wcoin';
+    button.disabled=selected||skinPending||(!walletReady&&location.protocol!=='file:')||(!owned&&(walletBalance<skin.price||location.protocol==='file:'));
+    button.setAttribute('aria-label',skin.title+' · '+button.textContent);
+    button.title=!owned&&walletBalance<skin.price?'Нужно ещё '+(skin.price-walletBalance)+' Wcoin':'';
+  }
+}
+async function chooseSkin(skin){
+  if(skinPending||skin.id===activeSkin)return;
+  const bought=ownedSkins.has(skin.id);
+  if(location.protocol==='file:'){
+    if(bought){applySkin(skin.id);markSkin();}
+    return;
+  }
+  if(!walletReady)return;
+  skinPending=true;markSkin();$('skin-message').textContent='';
+  const generation=epoch;
+  try{
+    const action=bought?'equipSkin':'buySkin';
+    const response=await fetch(endpoint(action),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,skin:skin.id}),signal:AbortSignal.timeout(8000)});
+    const data=await response.json();
+    if(generation!==epoch)return;
+    if(!response.ok)throw Error(data.error||'Покупка не удалась');
+    showBalance(data);
+    $('skin-message').textContent=bought?'Набор выбран.':'Набор куплен и выбран!';
+  }catch(err){
+    if(generation===epoch)$('skin-message').textContent=err.message||'Нет связи с сервером';
+  }finally{skinPending=false;markSkin();if(generation===epoch)checkInbox()}
+}
+for(const skin of skins){
   const card=document.createElement('article');
   card.className='skin-card';
-  card.innerHTML='<h3>'+title+'</h3><div class="skin-preview"></div><footer><span>Бесплатно</span><button type="button" class="action"></button></footer>';
+  card.innerHTML='<h3>'+skin.title+'</h3><div class="skin-preview"></div><footer><span>'+(skin.price?skin.price+' Wcoin':'Бесплатно')+'</span><button type="button" class="action"></button></footer>';
   const preview=card.querySelector('.skin-preview'),button=card.querySelector('button');
-  for(const side of 'bw')for(const type of 'kqrbnp')preview.append(chessPiece(type,side,skin));
-  button.dataset.skin=skin;
-  button.setAttribute('aria-label','Выбрать набор '+title);
-  button.onclick=()=>{
-    activeSkin=skin;
-    try{localStorage.setItem('wchess.pieces',skin)}catch{}
-    for(const img of document.querySelectorAll('img.piece[data-type]')){
-      if(!img.closest('.skin-preview'))img.src=pieceSource(img.dataset.type,img.dataset.side,skin);
-    }
-    markSkin();
-  };
+  for(const side of 'bw')for(const type of 'kqrbnp')preview.append(chessPiece(type,side,skin.id));
+  button.dataset.skin=skin.id;
+  button.setAttribute('aria-label','Выбрать или купить '+skin.title);
+  button.onclick=()=>chooseSkin(skin);
+  skinButtons.set(skin.id,button);
   $('skin-list').append(card);
 }
 markSkin();
@@ -676,6 +707,13 @@ function showBalance(data){
  const label=data.name||data.guest;
  if(label){document.querySelector('.avatar').textContent=label[0].toUpperCase();document.querySelector('.username').textContent=label;}
  if(!Number.isSafeInteger(data.balance))return;
+ walletBalance=data.balance;
+ if(Array.isArray(data.ownedSkins)){
+   ownedSkins=new Set(data.ownedSkins.filter(id=>skins.some(s=>s.id===id)));
+   walletReady=true;
+   applySkin(data.activeSkin);
+ }
+ markSkin();
  document.querySelectorAll('[data-balance]').forEach(el=>el.textContent=data.balance);
  $('wallet-info').textContent=fileWallet?'Баланс хранится в этом браузере.':
    data.name?'Кошелёк игрока '+data.name:'Гостевой баланс привязан к этому браузеру.';
@@ -1481,16 +1519,17 @@ function badge(n){
  $('inbox-count').hidden=!n;$('inbox-count').textContent=n||'';
 }
 async function checkInbox(){
- if(location.protocol==='file:'||document.hidden||!panel.hidden||awaiting||online)return;
+ if(location.protocol==='file:'||document.hidden||!panel.hidden||awaiting||online||skinPending||inboxPending)return;
+ inboxPending=true;
  const generation=epoch;
  try{
    const res=await fetch(endpoint('inbox'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'inbox'}),signal:AbortSignal.timeout(8000)});
    if(!res.ok)return;
    const data=await res.json();
-   if(generation!==epoch||awaiting)return;
+   if(generation!==epoch||awaiting||skinPending)return;
    showBalance(data);badge(data.count);
    document.querySelector('.username').textContent=data.name||data.guest||'Guest';
- }catch{}
+ }catch{}finally{inboxPending=false}
 }
 function displayFriends(data,action){
  if(data.friends)badge(data.friends.filter(r=>r.pending==='in'||(r.challenge&&r.challenge!==account)).length);

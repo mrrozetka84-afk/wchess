@@ -136,6 +136,8 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .skin-card{margin:0}
 .skin-card:has([aria-pressed=true]){border-color:var(--accent);box-shadow:none}
 .skin-card [aria-pressed=true]{background:#344e6a;color:var(--accent)}
+#skin-message{min-height:1.4em;margin-top:8px;color:var(--accent)}
+.skin-card button:disabled:not([aria-pressed=true]){opacity:.55}
 #watch-board{width:min(100%,calc(100dvh - 260px));margin-inline:auto}
 @media(max-width:1050px){
   :root{--pad:18px;--head:62px;--gap:22px;--side:305px}
