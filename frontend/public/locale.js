@@ -68,7 +68,7 @@ const messages = {
   "Разделы": "Sections",
   "Боты": "Bots",
   "Онлайн": "Online",
-  "Редактор": "Editor",
+  "Редактор": "Sandbox",
   "Друзья": "Friends",
   "Профиль": "Profile",
   "Свободная расстановка": "Free setup",
