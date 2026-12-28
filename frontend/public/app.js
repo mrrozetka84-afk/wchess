@@ -1509,7 +1509,13 @@ let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=fa
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 let watching='',matchId='',friendStamp='',lastDuel='';
+let searching=false,searchRequested=false;
 function stopOnline(){
+ if(searching||searchRequested){
+   // Serialize cancellation after any pending find request; ignore the old page response.
+   queue=queue.then(()=>fetch(endpoint('cancelSearch'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancelSearch'}),keepalive:true,signal:AbortSignal.timeout(8000)})).catch(()=>{});
+ }
+ searching=searchRequested=false;
  watching=matchId=friendStamp=lastDuel='';
  $('watch-view').hidden=true;$('watch-board').replaceChildren();
  epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
@@ -1520,7 +1526,7 @@ function stopOnline(){
 function openLobby(){
  $('lobby').hidden=false;
  if(location.protocol==='file:'){errorMsg(tr('Для сетевой игры открой сайт через сервер Wchess.'));return}
- requestRoom('state');poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom('state')},1100);
+ requestRoom('state');poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom(searching?'matchStatus':'state')},1100);
 }
 function openFriends(){
  if(location.protocol==='file:'){errorMsg(tr('Друзья доступны через сервер Wchess.'));return}
@@ -1630,14 +1636,23 @@ function displayRoom(data,action){
  if(!panel.hidden){displayFriends(data,action);return}
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
- if(!account)return;
+ if(!account){searching=searchRequested=false;return}
+ const wasSearching=searching||searchRequested;
+ searching=!!data.searching;
+ searchRequested=false;
+ const active=!!g&&!g.result;
+ $('matchmaking').hidden=active;
+ $('find-match').hidden=searching;
+ $('find-match').disabled=false;
+ $('match-search').hidden=!searching;
+ $('cancel-search').disabled=false;
  $('my-name').textContent=account;
  $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
- $('new-room').hidden=!!g&&!g.result;
- $('resume-room').hidden=!g?.b;
+ $('new-room').hidden=active||searching;
+ $('resume-room').hidden=!g?.b||searching;
  $('resume-room').textContent=g?.result?tr('Посмотреть результат'):tr('Продолжить партию');
  if(!g?.b)return;
- if(online||action==='join'||action==='resume'||(old?.code===g.code&&!old.b))syncMatch(g);
+ if(online||action==='join'||action==='resume'||(old?.code===g.code&&!old.b)||(!g.result&&g.matchmade&&(wasSearching||action==='findMatch'||action==='matchStatus')))syncMatch(g);
 }
 function syncMatch(g){
  const stamp=g.code+'-'+g.moves.length+'-'+(g.result?.kind||'');
@@ -1648,7 +1663,7 @@ function syncMatch(g){
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
   startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400},true);
-  $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=tr('Комната ')+g.code;
+  $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
   $('choose-other').textContent=tr('← Лобби');
  }
  if(g.result)stopClock();
@@ -1677,14 +1692,19 @@ function requestRoom(action,extra={}){
    if(action==='watch'){showPage('friends')}
    errorMsg(data.error);return
  }
- if(!['friends','watch','state'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
+ if(!['friends','watch','state','matchStatus'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
  if(['login','register','logout'].includes(action))$('pass').value='';
  displayRoom(data,action);
  }catch(e){if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'))}
- finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false}}
+ finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false;if(action==='findMatch'||action==='cancelSearch'){searchRequested=false;$('find-match').disabled=false;$('cancel-search').disabled=false}}}
  });
 }
 $('auth-box').onsubmit=e=>{e.preventDefault();requestRoom(e.submitter?.value||'login',{name:$('nick').value,password:$('pass').value})};
+$('find-match').onclick=()=>{
+ if(searching||searchRequested)return;
+ searchRequested=true;$('find-match').disabled=true;requestRoom('findMatch');
+};
+$('cancel-search').onclick=()=>{$('cancel-search').disabled=true;requestRoom('cancelSearch')};
 $('create-room').onclick=()=>requestRoom('create');
 $('join-room').onclick=()=>requestRoom('join',{code:$('join-code').value});
 $('cancel-room').onclick=()=>requestRoom('cancel');

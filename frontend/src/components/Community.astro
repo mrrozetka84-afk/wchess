@@ -13,6 +13,10 @@
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong></p>
 <div id="room-options"><div id="waiting" hidden><span data-ru="Код комнаты">Room code</span> <strong id="room-id"></strong><p><span data-ru="Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.">Send the code to a friend. You play White. The game starts when your friend joins.</span></p><button id="cancel-room" class="action"><span data-ru="Закрыть комнату">Close room</span></button></div>
 <button id="resume-room" class="action primary" hidden><span data-ru="Продолжить партию">Resume game</span></button>
+<div id="matchmaking" class="matchmaking">
+  <button id="find-match" type="button" class="action primary"><span data-ru="Найти соперника">Find opponent</span></button>
+  <div id="match-search" hidden><p id="match-search-status" role="status" aria-live="polite"><span data-ru="Поиск соперника…">Searching for opponent…</span></p><button id="cancel-search" type="button" class="action"><span data-ru="Отменить поиск">Cancel search</span></button></div>
+</div>
 <div id="new-room"><button id="create-room" class="action primary"><span data-ru="Создать комнату">Create room</span></button><p><span data-ru="Или введи код от друга">Or enter a friend&#x27;s code</span></p><input id="join-code" maxlength="10" aria-label="Room code" data-ru-aria-label="Код комнаты" placeholder="Room code" data-ru-placeholder="Код комнаты"><button class="action" id="join-room"><span data-ru="Присоединиться">Join</span></button></div></div>
 <button class="action" id="logout-room"><span data-ru="Выйти из аккаунта">Sign out</span></button></div></section>
 <section class="page" hidden>

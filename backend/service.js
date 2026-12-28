@@ -23,6 +23,7 @@ export function service(db, repo, days=30) {
  const run = (sql,...args) => statement(sql).run(...args);
  const {room,current} = repo;
  const limits = new Map();
+ const SEARCH_LEASE=15000;
  let busy=0;
 
  function throttle(ip) {
@@ -122,6 +123,8 @@ export function service(db, repo, days=30) {
   if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
   if(g.b && g.result?.winner) g.result.rewardAmount = WIN_COINS;
   repo.saveRoom(g);
+  // A reserved player can no longer be paired by matchmaking.
+  for(const name of [g.w,g.b])if(name)run('DELETE FROM matchmaking WHERE name=?',name);
   if(g.b && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
   if(!g.moves.length&&!g.result)for(const n of [g.w,g.b])if(n)
     run('UPDATE friends SET challenger=NULL,expires=NULL WHERE lo=? OR hi=?',n,n);
@@ -142,7 +145,7 @@ export function service(db, repo, days=30) {
    }
    const visitor = 'Guest#'+guest;
    if(a==='logout') {
-     repo.revoke(token);
+     transaction(db,()=>{if(name)run('DELETE FROM matchmaking WHERE name=?',name);repo.revoke(token)});
      cookie('wc','',0);
      return {guest:visitor,...wallet(visitor)};
    }
@@ -197,7 +200,29 @@ export function service(db, repo, days=30) {
      if(!name){if(a==='state'||a==='friends')return ({guest:visitor,...wallet(visitor)});fail('Войди в аккаунт',401)}
      const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d):{};
      let g=room(current(name)||'');
-     if(a==='create'){
+     if(a==='findMatch'||a==='matchStatus'||a==='cancelSearch'){
+       const now=Date.now();
+       run('DELETE FROM matchmaking WHERE expires<=?',now);
+       if(a==='cancelSearch'||playing(name)){
+         run('DELETE FROM matchmaking WHERE name=?',name);
+       }else{
+         if(a==='findMatch'){
+           run('INSERT INTO matchmaking(name,joined_at,expires) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET expires=excluded.expires',name,now,now+SEARCH_LEASE);
+         }else{
+           run('UPDATE matchmaking SET expires=? WHERE name=?',now+SEARCH_LEASE,name);
+         }
+         if(one('SELECT 1 FROM matchmaking WHERE name=?',name)){
+           const candidates=statement('SELECT name FROM matchmaking WHERE name<>? AND expires>? ORDER BY joined_at,name').all(name,now);
+           for(const {name:peer} of candidates){
+             if(playing(peer)){run('DELETE FROM matchmaking WHERE name=?',peer);continue}
+             const pos=E.initial(),[w,b]=crypto.randomInt(2)?[name,peer]:[peer,name];
+             g={code:newCode(),w,b,pos,keys:[E.key(pos)],moves:[],result:null,matchmade:true};
+             save(g);
+             break;
+           }
+         }
+       }
+     }else if(a==='create'){
      if(playing(name))fail('Уже есть активная партия');
      const code=newCode(),pos=E.initial();
      g={code,w:name,b:null,pos,keys:[E.key(pos)],moves:[],result:null};save(g);
@@ -226,7 +251,8 @@ export function service(db, repo, days=30) {
      }}
      if(g&&g.result&&!g.b)g=null;
      if(g){g.claim=E.claimable(g.pos,g.keys);delete g.keys;}
-     return ({name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
+     const searching=!!one('SELECT 1 FROM matchmaking WHERE name=? AND expires>?',name,Date.now());
+     return ({searching,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
 
    };
    return reads.has(a) || a==='login' || a==='register' ? execute() : transaction(db,execute);

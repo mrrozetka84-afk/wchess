@@ -88,6 +88,37 @@ export async function scenarios(Database, repository) {
     await a.run('login',{name:'alice',password});
     assert.notEqual(a.cookies.wc,old);
     assert.equal((await a.run('inbox')).activeSkin,'standard');
+    // Matchmaking is FIFO, atomic, cancelable, and expires disconnected searches.
+    assert.equal((await a.run('findMatch')).searching,true);
+    assert.equal((await a.run('findMatch')).searching,true);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM matchmaking').get().n,1);
+    assert.equal((await a.run('cancelSearch')).searching,false);
+    assert.equal((await a.run('matchStatus')).searching,false);
+    assert.equal((await a.run('findMatch')).searching,true);
+    db.exec('UPDATE matchmaking SET expires=0');
+    assert.equal((await b.run('findMatch')).searching,true);
+    assert.equal((await a.run('state')).searching,false);
+    assert.equal((await b.run('cancelSearch')).searching,false);
+    assert.equal((await a.run('findMatch')).searching,true);
+    // Reopen the DB while queued: the entry is persisted.
+    db.close();open();
+    assert.equal((await a.run('matchStatus')).searching,true);
+    const paired=await b.run('findMatch');
+    assert.equal(paired.searching,false);
+    assert.equal(paired.game.matchmade,true);
+    assert.deepEqual([paired.game.w,paired.game.b].sort(),['alice','борис']);
+    const same=await a.run('matchStatus');
+    assert.equal(same.game.code,paired.game.code);
+    assert.equal(same.searching,false);
+    assert.equal((await a.run('findMatch')).game.code,paired.game.code);
+    assert.equal((await c.run('findMatch')).searching,true);
+    assert.equal((await c.run('cancelSearch')).searching,false);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM matchmaking').get().n,0);
+    await a.run('resign',{code:paired.game.code,ply:0});
+    assert.equal((await c.run('findMatch')).searching,true);
+    await c.run('logout');
+    assert.equal(db.prepare('SELECT count(*) AS n FROM matchmaking').get().n,0);
+    await c.run('login',{name:'carol',password});
     await a.run('challenge',{peer:'carol'});
     assert.ok((await c.run('duel',{peer:'alice'})).game.duel);
     db.exec('UPDATE sessions SET expires=0');
@@ -97,7 +128,7 @@ export async function scenarios(Database, repository) {
     const E=ChessEngine();
     function perft(pos,n){return n?E.legal(pos).reduce((sum,m)=>sum+perft(E.make(pos,m),n-1),0):1}
     assert.equal(perft(E.initial(),3),8902);
-    console.log('PASS: accounts, cookies, rooms, rollback, restore, friends, duel, rewards, integrity, perft');
+    console.log('PASS: accounts, cookies, rooms, rollback, restore, friends, duel, rewards, matchmaking, integrity, perft');
   } finally {
     db.close();
     rmSync(temp,{recursive:true,force:true});

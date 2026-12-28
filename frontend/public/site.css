@@ -255,3 +255,6 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .account-controls{display:flex;align-items:center;gap:8px;min-width:0}
 .language-select{font:inherit;font-size:12px;font-weight:600;color:inherit;background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:7px 3px;min-height:32px;cursor:pointer}
 @media(max-width:900px){.language-select{min-height:40px}.account-controls{gap:6px;justify-content:flex-end}}
+
+.matchmaking{margin:12px 0 18px;padding:14px 0 18px;border-bottom:1px solid var(--rule)}
+#match-search-status{margin:0 0 10px;color:var(--muted)}
