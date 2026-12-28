@@ -46,7 +46,7 @@ svg:not(#plan-layer){width:21px;height:21px;fill:none;stroke:currentColor;stroke
 #screen-info{min-width:0;overflow:auto;display:grid;gap:28px;max-height:var(--edge);grid-template-rows:auto minmax(0,1fr)}
 .quick-play{display:grid;gap:10px}
 .quick-play button{font-weight:650;font-size:17px;gap:14px;padding:0 20px;height:58px;background:var(--raised);border-radius:8px}
-.quick-play button span{margin-left:auto;font-size:21px;font-weight:400}
+.quick-play button span:not([data-ru]){margin-left:auto;font-size:21px;font-weight:400}
 .quick-play button.primary,.action.primary,.side-choice[aria-pressed=true]{background:var(--accent);color:#102035}
 .quick-play button:hover,.action:hover,.side-choice:hover,#screen-controls button:hover{filter:brightness(1.13)}
 .replay{border-top:1px solid var(--rule);padding-top:22px;display:flex;flex-direction:column;min-height:0}
@@ -111,7 +111,7 @@ svg:not(#plan-layer){width:21px;height:21px;fill:none;stroke:currentColor;stroke
 /* Modes, profile, shop */
 #singleplayer{max-width:970px}
 .side-picker{margin:28px 0 18px;gap:6px}
-.side-picker span{margin-right:8px}
+.side-picker > span{margin-right:8px}
 .bot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
 .bot-card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 14px;align-items:center;text-align:left;background:var(--panel);padding:16px;border:1px solid var(--rule);border-radius:8px}
 .bot-card:hover{border-color:var(--accent);background:#2d4056}
@@ -158,7 +158,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   .brand{font-size:19px;width:fit-content;gap:7px}
   .brand img,.avatar{width:28px;height:28px}
   .username{max-width:45vw;font-size:13px}
-  .profile{grid-area:1/2}
+  .account-controls{grid-area:1/2}
   .navigation{grid-column:1/-1;justify-content:space-around;gap:0}
   .nav-button{justify-content:center;flex:1;flex-direction:column;gap:2px;font-size:12px}
   .nav-button svg{width:19px;height:19px}
@@ -183,7 +183,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   #screen-info,.game-panel,.editor-tools{width:100%;max-height:none;overflow:visible}
   .quick-play{grid-template-columns:1fr 1fr;gap:6px}
   .quick-play button{font-size:clamp(13px,3.55vw,16px);padding:0 4px;gap:7px;justify-content:center;height:48px}
-  .quick-play button span{display:none}
+  .quick-play button span:not([data-ru]){display:none}
   .quick-play button svg{width:18px}
   #screen-info{gap:12px;display:block}
   .replay{margin-top:16px}
@@ -203,7 +203,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   #sandbox h1{font-size:22px;margin:5px 0 12px}
   .section-heading,.page h1{font-size:25px}
   .content>#lobby,.content>.page,.content>#shop,.content>#singleplayer{padding-inline:8px}
-  .side-picker span{display:none}
+  .side-picker > span{display:none}
   .side-choice{flex:auto;font-size:13px;padding-inline:5px}
   .bot-card{padding:12px;grid-template-columns:54px minmax(0,1fr) auto}
   .game-top button,#eval-switch{padding:6px clamp(6px,2vw,12px);font-size:clamp(11px,3.1vw,14px)}
@@ -251,3 +251,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   .editor-tools{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.account-controls{display:flex;align-items:center;gap:8px;min-width:0}
+.language-select{font:inherit;font-size:12px;font-weight:600;color:inherit;background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:7px 3px;min-height:32px;cursor:pointer}
+@media(max-width:900px){.language-select{min-height:40px}.account-controls{gap:6px;justify-content:flex-end}}

@@ -1,29 +1,29 @@
-<section id="shop" hidden lang="ru">
-  <div class="shop-head"><h1 class="section-heading">Магазин</h1><span class="wallet"><span data-balance>…</span> Wcoin</span></div>
-  <h2>Скины фигур</h2>
+<section id="shop" hidden>
+  <div class="shop-head"><h1 class="section-heading"><span data-ru="Магазин">Shop</span></h1><span class="wallet"><span data-balance>…</span> Wcoin</span></div>
+  <h2><span data-ru="Скины фигур">Piece skins</span></h2>
   <div id="skin-list"></div>
-  <p>За каждую победу ты получаешь 10 Wcoin. Купленные скины остаются у тебя.</p>
+  <p><span data-ru="За каждую победу ты получаешь 10 Wcoin. Купленные скины остаются у тебя.">Earn 10 Wcoin for each win. Purchased skins are yours to keep.</span></p>
   <p id="skin-message" role="status" aria-live="polite"></p>
   <small id="wallet-info"></small>
 </section>
 <div id="online-error" role="status" hidden></div>
-<section id="lobby" hidden lang="ru"><h1 class="section-heading">Игра онлайн</h1>
-<form id="auth-box" hidden><label>Ник<input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label>Пароль<input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="Минимум 10 символов"></label>
-<button class="action primary" value="login">Войти</button><button class="action" value="register">Регистрация</button></form>
-<div id="account-box" hidden><p>Игрок · <strong id="my-name"></strong></p>
-<div id="room-options"><div id="waiting" hidden>Код комнаты <strong id="room-id"></strong><p>Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.</p><button id="cancel-room" class="action">Закрыть комнату</button></div>
-<button id="resume-room" class="action primary" hidden>Продолжить партию</button>
-<div id="new-room"><button id="create-room" class="action primary">Создать комнату</button><p>Или введи код от друга</p><input id="join-code" maxlength="10" aria-label="Код комнаты" placeholder="Код комнаты"><button class="action" id="join-room">Присоединиться</button></div></div>
-<button class="action" id="logout-room">Выйти из аккаунта</button></div></section>
+<section id="lobby" hidden><h1 class="section-heading"><span data-ru="Игра онлайн">Online play</span></h1>
+<form id="auth-box" hidden><label><span data-ru="Ник">Username</span><input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label><span data-ru="Пароль">Password</span><input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="At least 10 characters" data-ru-placeholder="Минимум 10 символов"></label>
+<button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
+<div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong></p>
+<div id="room-options"><div id="waiting" hidden><span data-ru="Код комнаты">Room code</span> <strong id="room-id"></strong><p><span data-ru="Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.">Send the code to a friend. You play White. The game starts when your friend joins.</span></p><button id="cancel-room" class="action"><span data-ru="Закрыть комнату">Close room</span></button></div>
+<button id="resume-room" class="action primary" hidden><span data-ru="Продолжить партию">Resume game</span></button>
+<div id="new-room"><button id="create-room" class="action primary"><span data-ru="Создать комнату">Create room</span></button><p><span data-ru="Или введи код от друга">Or enter a friend&#x27;s code</span></p><input id="join-code" maxlength="10" aria-label="Room code" data-ru-aria-label="Код комнаты" placeholder="Room code" data-ru-placeholder="Код комнаты"><button class="action" id="join-room"><span data-ru="Присоединиться">Join</span></button></div></div>
+<button class="action" id="logout-room"><span data-ru="Выйти из аккаунта">Sign out</span></button></div></section>
 <section class="page" hidden>
         <h1 id="page-title"></h1>
-        <div id="social" lang="ru">
-<p id="friend-login">Для добавления друзей <button class="action" id="friend-auth">Войти в аккаунт</button></p>
+        <div id="social">
+<p id="friend-login"><span data-ru="Для добавления друзей">To add friends</span> <button class="action" id="friend-auth"><span data-ru="Войти в аккаунт">Sign in</span></button></p>
 <div id="friend-main" hidden>
-<form id="friend-form"><input id="friend-nick" required maxlength="24" placeholder="Ник игрока" aria-label="Ник игрока" autocomplete="off"><button class="action primary">Добавить в друзья</button></form>
+<form id="friend-form"><input id="friend-nick" required maxlength="24" placeholder="Player username" data-ru-placeholder="Ник игрока" aria-label="Player username" data-ru-aria-label="Ник игрока" autocomplete="off"><button class="action primary"><span data-ru="Добавить в друзья">Add friend</span></button></form>
 <p id="friend-info" role="status"></p>
 <div id="friend-list"></div></div>
-<div id="watch-view" hidden><div id="watch-top"><strong id="watch-names"></strong><button class="action" id="watch-close">К друзьям</button></div>
-<div class="board" id="watch-board" role="img" aria-label="Текущая позиция"></div><p id="watch-status"></p></div>
+<div id="watch-view" hidden><div id="watch-top"><strong id="watch-names"></strong><button class="action" id="watch-close"><span data-ru="К друзьям">Back to friends</span></button></div>
+<div class="board" id="watch-board" role="img" aria-label="Current position" data-ru-aria-label="Текущая позиция"></div><p id="watch-status"></p></div>
 </div>
       </section>

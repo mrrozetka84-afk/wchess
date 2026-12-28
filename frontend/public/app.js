@@ -1,9 +1,13 @@
+import { tr, language, localizeStatic, switchLanguage } from './locale.js';
 import { ChessEngine } from './engine.js';
 import { endpoint, pages } from './routes.js';
 import { skins, defaultSkin, flatPiece } from './skins.js';
 const engine=ChessEngine();
 const $=id=>document.getElementById(id);
-const names={multiplayer:'Multiplayer',sandbox:'Sandbox',friends:'Друзья',profile:'Profile'};
+localizeStatic();
+const languageSelect=$('language-select');
+if(languageSelect){languageSelect.value=language;languageSelect.onchange=()=>{if(languageSelect.value===language)return;if((!$('game').hidden&&!online&&!result)||!$('sandbox').hidden){if(!window.confirm(tr('Сменить язык? Текущая локальная партия или позиция будет сброшена.'))){languageSelect.value=language;return}}switchLanguage(languageSelect.value)};} 
+const names={multiplayer:tr('Игра онлайн'),sandbox:tr('Редактор'),friends:tr('Друзья'),profile:tr('Профиль')};
 const navButtons=document.querySelectorAll('[data-page]');
 const panel=document.querySelector('.page');
 const title=$('page-title'), single=$('singleplayer'), game=$('game'), boardEl=$('board');
@@ -144,10 +148,10 @@ function markSkin(){
     if(!button)continue;
     const selected=skin.id===activeSkin,owned=ownedSkins.has(skin.id);
     button.setAttribute('aria-pressed',String(selected));
-    button.textContent=selected?'✓ Выбрано':owned?'Выбрать':'Купить · '+skin.price+' Wcoin';
+    button.textContent=selected?tr('✓ Выбрано'):owned?tr('Выбрать'):tr('Купить · ')+skin.price+' Wcoin';
     button.disabled=selected||skinPending||(!walletReady&&location.protocol!=='file:')||(!owned&&(walletBalance<skin.price||location.protocol==='file:'));
     button.setAttribute('aria-label',skin.title+' · '+button.textContent);
-    button.title=!owned&&walletBalance<skin.price?'Нужно ещё '+(skin.price-walletBalance)+' Wcoin':'';
+    button.title=!owned&&walletBalance<skin.price?tr('Нужно ещё ')+(skin.price-walletBalance)+' Wcoin':'';
   }
 }
 async function chooseSkin(skin){
@@ -165,21 +169,21 @@ async function chooseSkin(skin){
     const response=await fetch(endpoint(action),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,skin:skin.id}),signal:AbortSignal.timeout(8000)});
     const data=await response.json();
     if(generation!==epoch)return;
-    if(!response.ok)throw Error(data.error||'Покупка не удалась');
+    if(!response.ok)throw Error(data.error||tr('Покупка не удалась'));
     showBalance(data);
-    $('skin-message').textContent=bought?'Набор выбран.':'Набор куплен и выбран!';
+    $('skin-message').textContent=bought?tr('Набор выбран.'):tr('Набор куплен и выбран!');
   }catch(err){
-    if(generation===epoch)$('skin-message').textContent=err.message||'Нет связи с сервером';
+    if(generation===epoch)$('skin-message').textContent=tr(err.message)||tr('Нет связи с сервером');
   }finally{skinPending=false;markSkin();if(generation===epoch)checkInbox()}
 }
 for(const skin of skins){
   const card=document.createElement('article');
   card.className='skin-card';
-  card.innerHTML='<h3>'+skin.title+'</h3><div class="skin-preview"></div><footer><span>'+(skin.price?skin.price+' Wcoin':'Бесплатно')+'</span><button type="button" class="action"></button></footer>';
+  card.innerHTML='<h3>'+skin.title+'</h3><div class="skin-preview"></div><footer><span>'+(skin.price?skin.price+' Wcoin':tr('Бесплатно'))+'</span><button type="button" class="action"></button></footer>';
   const preview=card.querySelector('.skin-preview'),button=card.querySelector('button');
   for(const side of 'bw')for(const type of 'kqrbnp')preview.append(chessPiece(type,side,skin.id));
   button.dataset.skin=skin.id;
-  button.setAttribute('aria-label','Выбрать или купить '+skin.title);
+  button.setAttribute('aria-label',tr('Выбрать или купить ')+skin.title);
   button.onclick=()=>chooseSkin(skin);
   skinButtons.set(skin.id,button);
   $('skin-list').append(card);
@@ -194,27 +198,27 @@ function cancelBot(){
   if(worker){worker.terminate();worker=null;}
 }
 let training=false, lesson=null, report=null;
-const ruPiece={p:'пешка',n:'конь',b:'слон',r:'ладья',q:'ферзь',k:'король'};
-const taken={p:'пешку',n:'коня',b:'слона',r:'ладью',q:'ферзя'};
+const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
+const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('ладью'),q:tr('ферзя')};
 function moveText(pos,m){
  const pt=pos.board[m.from].toLowerCase();
  const route=engine.square(m.from)+' → '+engine.square(m.to);
- if(m.castle)return (m.castle==='k'?'короткая':'длинная')+' рокировка ('+route+')';
+ if(m.castle)return (m.castle==='k'?tr('короткая'):tr('длинная'))+tr(' рокировка (')+route+')';
  return ruPiece[pt]+' '+route+(m.promo?' = '+ruPiece[m.promo]:'');
 }
 function explain(pos,m){
  const next=engine.make(pos,m),type=pos.board[m.from].toLowerCase();
  const victim=m.ep?'p':pos.board[m.to]?.toLowerCase();
- if(engine.check(next)&&!engine.legal(next).length)return 'Это мат.';
+ if(engine.check(next)&&!engine.legal(next).length)return tr('Это мат.');
  const notes=[];
- if(m.castle)notes.push('Король уходит с центра, ладья входит в игру.');
- if(victim)notes.push('Ход забирает '+taken[victim]+(m.ep?' на проходе':'')+'.');
- if(m.promo)notes.push('Пешка превращается в новую фигуру.');
- if(engine.check(next))notes.push('Шах. Соперник должен защитить короля.');
- if(!notes.length&&engine.check(pos))notes.push('Этот ход снимает шах.');
- if(!notes.length&&['n','b'].includes(type)&&[0,7].includes(m.from>>3))notes.push('Лёгкая фигура выходит с начальной позиции и освобождает место для рокировки.');
- if(!notes.length&&[27,28,35,36].includes(m.to))notes.push('Фигура занимает одно из четырёх центральных полей.');
- if(!notes.length&&type==='p')notes.push('Пешка берёт под контроль поля по диагонали впереди.');
+ if(m.castle)notes.push(tr('Король уходит с центра, ладья входит в игру.'));
+ if(victim)notes.push(tr('Ход забирает ')+taken[victim]+(m.ep?tr(' на проходе'):'')+'.');
+ if(m.promo)notes.push(tr('Пешка превращается в новую фигуру.'));
+ if(engine.check(next))notes.push(tr('Шах. Соперник должен защитить короля.'));
+ if(!notes.length&&engine.check(pos))notes.push(tr('Этот ход снимает шах.'));
+ if(!notes.length&&['n','b'].includes(type)&&[0,7].includes(m.from>>3))notes.push(tr('Лёгкая фигура выходит с начальной позиции и освобождает место для рокировки.'));
+ if(!notes.length&&[27,28,35,36].includes(m.to))notes.push(tr('Фигура занимает одно из четырёх центральных полей.'));
+ if(!notes.length&&type==='p')notes.push(tr('Пешка берёт под контроль поля по диагонали впереди.'));
  return notes.join(' ');
 }
 function analyse(pos,moves){
@@ -236,16 +240,16 @@ function analyse(pos,moves){
 function reviewMove(pos,m,san){
  const {best,ranked}=lesson;
  const actual=ranked.find(x=>x.m===m),loss=best.score-actual.score;
- const [grade,tone]=loss===0?['Лучший ход','good']:loss<45?['Хороший ход','good']:loss<110?['Неточность','warn']:loss<250?['Ошибка','bad']:['Зевок','bad'];
+ const [grade,tone]=loss===0?[tr('Лучший ход'),'good']:loss<45?[tr('Хороший ход'),'good']:loss<110?[tr('Неточность'),'warn']:loss<250?[tr('Ошибка'),'bad']:[tr('Зевок'),'bad'];
  const n=engine.make(pos,m);
  let text=moveText(pos,m)+'. '+explain(pos,m);
  if(loss>=45&&actual.reply){
    const r=actual.reply,victim=r.ep?'p':n.board[r.to]?.toLowerCase();
-   if(actual.score===-100000)text+=' Соперник может поставить мат ходом '+engine.notation(n,r)+'.';
-   else if(victim)text+=' Соперник может взять '+taken[victim]+' ходом '+engine.notation(n,r)+'.';
-   else text+=' Сильный ответ — '+moveText(n,r)+'.';
+   if(actual.score===-100000)text+=tr(' Соперник может поставить мат ходом ')+engine.notation(n,r)+'.';
+   else if(victim)text+=tr(' Соперник может взять ')+taken[victim]+tr(' ходом ')+engine.notation(n,r)+'.';
+   else text+=tr(' Сильный ответ — ')+moveText(n,r)+'.';
  }
- if(loss>0)text+=' Лучше было сыграть '+moveText(pos,best.m)+'.';
+ if(loss>0)text+=tr(' Лучше было сыграть ')+moveText(pos,best.m)+'.';
  if(selectedBot.avatar===wemmbuAvatar){
    const rating=loss===0?'Best move':loss<45?'Good move':loss<110?'Inaccuracy':loss<250?'Mistake':'Blunder';
    const enText=loss===0?'That was my first pick too.': 'Compare that with '+engine.notation(pos,best.m,legalMoves)+'.'+(actual.reply?' Watch out for '+engine.notation(n,actual.reply,engine.legal(n))+'.':'');
@@ -292,12 +296,12 @@ function refreshLesson(){
  }
  if(selectedBot?.avatar===akiAvatar){
    $('comment').textContent=training&&report?(report.meow??=akiLine()):'';
-   $('speaker').textContent=tip?'Подсказка':'';
+   $('speaker').textContent=tip?tr('Подсказка'):'';
    $('suggestion').textContent=tip?(lesson.meow??=akiLine(report?.meow)):'';
    return;
  }
  $('comment').textContent=report?.text||'';
- $('speaker').textContent=tip?'Подсказка':'';
+ $('speaker').textContent=tip?tr('Подсказка'):'';
  $('suggestion').textContent=tip?moveText(position,tip)+'. '+explain(position,tip):'';
 }
 const evalVisible={training:true,duel:false};
@@ -305,8 +309,8 @@ let evalCache=null;
 function positionReading(){
   const end=result||(!legalMoves.length?engine.outcome(position,keys):null);
   if(end){
-    if(end.kind==='draw')return {percent:50,value:'0.0',detail:'Ничья'};
-    return {percent:end.winner==='w'?100:0,value:end.kind==='mate'?'Мат':'1–0',detail:(end.winner==='w'?'Победа белых':'Победа чёрных')};
+    if(end.kind==='draw')return {percent:50,value:'0.0',detail:tr('Ничья')};
+    return {percent:end.winner==='w'?100:0,value:end.kind==='mate'?tr('Мат'):'1–0',detail:(end.winner==='w'?tr('Победа белых'):tr('Победа чёрных'))};
   }
   const fingerprint=engine.key(position)+' '+position.half;
   if(evalCache?.fingerprint===fingerprint)return evalCache.reading;
@@ -314,10 +318,10 @@ function positionReading(){
     (lesson?.pos===position?lesson:analyse(position,legalMoves)).best.score*(position.turn==='w'?1:-1);
   const mate=Math.abs(score)>=99000;
   const points=Math.round(score/10)/10;
-  const side=score>0?'белых':'чёрных';
+  const side=score>0?tr('белых'):tr('чёрных');
   const percent=mate?(score>0?99:1):50+47*Math.tanh(points/6);
   const value=mate?'M1':(points>0?'+':'')+points.toFixed(1);
-  const detail=mate?'Мат в один ход у '+side:points===0?'Равная позиция':'Перевес '+side+' · '+Math.abs(points).toFixed(1)+' в пешках';
+  const detail=mate?tr('Мат в один ход у ')+side:points===0?tr('Равная позиция'):tr('Перевес ')+side+' · '+Math.abs(points).toFixed(1)+tr(' в пешках');
   const reading={percent,value,detail};evalCache={fingerprint,reading};return reading;
 }
 function showEvaluation(){if(online){$('evaluation').hidden=true;return}
@@ -332,7 +336,7 @@ function showEvaluation(){if(online){$('evaluation').hidden=true;return}
   label.classList.toggle('upper',dark!==reverse);
   label.classList.toggle('dark',dark);
   label.textContent=result?.kind==='resign'&&dark?'0–1':value;
-  track.title=detail+' · Плюс за белых, минус за чёрных';
+  track.title=detail+tr(' · Плюс за белых, минус за чёрных');
   track.setAttribute('aria-valuenow',String(Math.round(percent)));
   track.setAttribute('aria-valuetext',detail);
 }
@@ -386,14 +390,14 @@ function showFreePromo(){
   const box=$('free-promo');box.hidden=!freePending;
   if(!freePending){box.replaceChildren();return}
   const choice=freePending,{i,p,from}=choice;
-  const title=document.createElement('strong');title.textContent='Превращение на '+engine.square(i);
+  const title=document.createElement('strong');title.textContent=tr('Превращение на ')+engine.square(i);
   const row=document.createElement('div');row.className='choices';
   for(const type of ['q','r','b','n']){
     const button=document.createElement('button'),name=document.createElement('small');
     name.textContent=ruPiece[type];button.append(chessPiece(type,engine.color(p)),name);
     button.onclick=()=>{if(freePending===choice)put(i,p,from,type)};row.append(button);
   }
-  const cancel=document.createElement('button');cancel.className='cancel';cancel.textContent='Отмена';
+  const cancel=document.createElement('button');cancel.className='cancel';cancel.textContent=tr('Отмена');
   cancel.onclick=()=>{freePending=null;showFreePromo()};
   box.replaceChildren(title,row,cancel);row.children[0].focus?.();
 }
@@ -405,11 +409,11 @@ function freeReport(){
   const checked=valid&&engine.check(pos);
   const label=$('free-verdict');
   label.dataset.state=end?.kind||(checked?'check':'');
-  label.textContent=!kings?'Для проверки нужен один король каждого цвета':!valid?'Под шахом король другой стороны':
-    end?.kind==='mate'?'Мат · Победа '+(end.winner==='w'?'белых':'чёрных'):
-    end?.kind==='draw'?(end.reason==='Пат'?'Пат · Ничья':'Ничья · '+end.reason):checked?'Шах '+(freeTurn==='w'?'белым':'чёрным'):'Свободная расстановка';
-  $('free-turn').textContent=freeTurn==='w'?'Ход белых ⇄':'Ход чёрных ⇄';
-  $('free-turn').title='Сменить очередь хода';
+  label.textContent=!kings?tr('Для проверки нужен один король каждого цвета'):!valid?tr('Под шахом король другой стороны'):
+    end?.kind==='mate'?tr('Мат · Победа ')+(end.winner==='w'?tr('белых'):tr('чёрных')):
+    end?.kind==='draw'?(end.reason==='Пат'?tr('Пат · Ничья'):tr('Ничья · ')+tr(end.reason)):checked?tr('Шах ')+(freeTurn==='w'?tr('белым'):tr('чёрным')):tr('Свободная расстановка');
+  $('free-turn').textContent=freeTurn==='w'?tr('Ход белых ⇄'):tr('Ход чёрных ⇄');
+  $('free-turn').title=tr('Сменить очередь хода');
   return {pos,valid,end,checked};
 }
 $('free-turn').onclick=()=>edit(squares,null,{...freeState(),turn:engine.opposite(freeTurn),ep:-1});
@@ -432,7 +436,7 @@ function drawFree(animate=false,before=null,m=null){
   for(let view=0;view<64;view++){
     const i=flipped?63-view:view,p=squares[i],sq=engine.square(i),b=document.createElement('button');
     b.type='button';b.className='square '+(((i>>3)+i%8)%2?'dark':'light')+(i===origin?' selected':'');
-    b.setAttribute('aria-label',sq+(p?' '+(engine.color(p)==='w'?'Белые':'Чёрные')+' · '+ruPiece[p.toLowerCase()]:''));
+    b.setAttribute('aria-label',sq+(p?' '+(engine.color(p)==='w'?tr('Белые'):tr('Чёрные'))+' · '+ruPiece[p.toLowerCase()]:''));
     if(p?.toLowerCase()==='k'){
       const side=engine.color(p);
       if(checked&&side===freeTurn)b.classList.add('checked');
@@ -453,13 +457,13 @@ function drawFree(animate=false,before=null,m=null){
   if(animate)paintEffects(before,m,pos,end,freeBoard,$('free-fx'),i=>flipped?63-i:i,true,valid);
   for(const [key,b] of tools)b.setAttribute('aria-pressed',String(key===brush));
   $('free-undo').disabled=!past.length;$('free-redo').disabled=!future.length;
-  $('free-help').textContent=brush==='erase'?'Нажми на фигуру, чтобы убрать её.':brush==='move'?
-    (origin<0?'Выбери фигуру в палитре или перетащи её на доску. Правая кнопка мыши убирает фигуру.':'Выбери поле назначения. Повторный клик снимает выделение.'):
-    'Нажимай на клетки, чтобы ставить фигуры. Правая кнопка мыши убирает фигуру.';
+  $('free-help').textContent=brush==='erase'?tr('Нажми на фигуру, чтобы убрать её.'):brush==='move'?
+    (origin<0?tr('Выбери фигуру в палитре или перетащи её на доску. Правая кнопка мыши убирает фигуру.'):tr('Выбери поле назначения. Повторный клик снимает выделение.')):
+    tr('Нажимай на клетки, чтобы ставить фигуры. Правая кнопка мыши убирает фигуру.');
 }
 for(const p of 'KQRBNPkqrbnp'){
   const b=document.createElement('button'),color=engine.color(p);
-  b.type='button';b.title=(color==='w'?'Белые':'Чёрные')+' · '+ruPiece[p.toLowerCase()];
+  b.type='button';b.title=(color==='w'?tr('Белые'):tr('Чёрные'))+' · '+ruPiece[p.toLowerCase()];
   b.setAttribute('aria-label',b.title);b.append(chessPiece(p.toLowerCase(),color));b.onclick=()=>tool(p);
   dragSource(b,p,-1);tools.set(p,b);$(color==='w'?'free-white':'free-black').append(b);
 }
@@ -503,8 +507,8 @@ for(const bot of ratings){
   button.type='button';button.className='bot-card';
   button.classList.toggle('long-name',bot.name.length>9);
   if(bot.avatar)button.classList.add('has-portrait');
-  button.innerHTML='<span class="bot-symbol" aria-hidden="true">'+(bot.avatar?'<img src="'+bot.avatar+'" alt="">':bot.symbol)+'</span><span class="bot-name">'+bot.name+'</span><span class="bot-elo">'+bot.elo+' <small>ELO</small></span><span class="bot-play">Играть</span>';
-  button.setAttribute('aria-label','Играть против '+bot.name+' ('+bot.elo+' ELO)');
+  button.innerHTML='<span class="bot-symbol" aria-hidden="true">'+(bot.avatar?'<img src="'+bot.avatar+'" alt="">':bot.symbol)+'</span><span class="bot-name">'+bot.name+'</span><span class="bot-elo">'+bot.elo+' <small>ELO</small></span><span class="bot-play">'+tr('Играть')+'</span>';
+  button.setAttribute('aria-label',tr('Играть против ')+bot.name+' ('+bot.elo+' ELO)');
   button.addEventListener('click',()=>startGame(bot));
   bot.thumbnail=button.querySelector('img');
   button.style.setProperty('--delay',Math.min(7,$('bot-grid').childElementCount)*28+'ms');
@@ -541,7 +545,7 @@ let chatter=[],said=new Map(),lastEvent='',silent=false,endingSeen=false;
 function displayTalk(){
  const el=$('talk');
  el.hidden=silent||!chatter.length;
- $('mute-talk').textContent=silent?'Включить реплики':'Скрыть реплики';
+ $('mute-talk').textContent=silent?tr('Включить реплики'):tr('Скрыть реплики');
  $('mute-talk').setAttribute('aria-pressed',String(!silent));
  el.replaceChildren(...chatter.map(item=>{
    const line=document.createElement('p'),label=document.createElement('b');
@@ -649,11 +653,30 @@ const wemmbuComments={
  lose:["I survived the Unstable SMP just to die on an eight by eight platform.","Eggchan, please tell me you weren't recording.","Okay, you got me. Run it back."],
  draw:["We spent all that time gearing up for a draw?","Call it a truce. I'm keeping the mace."],
  pawn:["You're bridging straight at me?","One more block and you're on my property.","There's no way I'm letting that pawn get geared."],
- rook:["You put a cannon on @?","That file is a death trap now.","Eggchan, we need ходят the base."],
+ rook:["You put a cannon on @?","That file is a death trap now.","Eggchan, we need to move the base."],
  king:["You're walking out there with no armor?","Wait, you're fighting me yourself?","Your king's at @. That's all I needed."],
  queenMove:["How is she already at @?","I'm getting chased across the entire server.","You brought your best gear for THIS?"],
  quiet:["Hold on. Why that square?","Eggchan, are you seeing this?","I have a plan. I need about thirty more blocks.","You're acting like there's a trap at @.","I'm gonna need a lot more wind charges.","Whatever you do, don't look up."]
 };
+const englishComments={
+ hello:['Good luck!','Let’s see what you’ve got.'],center:['The center is getting crowded.','A pawn on @. The fight for the center begins.'],
+ knight:['Nice knight jump!','Your knight develops to @.'],bishop:['Those diagonals are opening up.','Bishop on @. Interesting.'],
+ myCheck:['Check!','Your king is in check.'],check:['Oh! Check!','I have to respond to that check.'],
+ take:['Hey, that was my %!','You captured my % on @.'],myTake:['I take your %.','Got your % on @!'],
+ exchange:['An even trade.','We traded pieces on @.'],queen:['There goes my queen!','That queen was expensive.'],
+ myQueen:['I caught your queen!','Your queen is off the board.'],castle:['The king has found a safer home.','Castling changes the position.'],
+ ep:['En passant!','A clever pawn capture.'],promo:['A new $ on @!','That pawn made it all the way.'],
+ endgame:['The endgame begins.','Every move matters now.'],quiet:['Interesting position.','Let me think about that.'],
+ win:['Checkmate! Rematch?','Good game!'],lose:['You got me. Well played!','Checkmate. Congratulations!'],
+ draw:['A draw. Good game!','Neither of us could break through.'],resign:['Thanks for the game.','See you in the rematch!'],
+ pawn:['Another pawn move.','Your pawn is on @.'],rook:['The rook is in play.','A rook on @ can be dangerous.'],
+ king:['Your king is on the move.','Watch that king!'],queenMove:['The queen is active on @.','Here comes the queen.']
+};
+function englishBotLine(event){
+ const personality=selectedBot.avatar;
+ const special=personality===allergiaAvatar?{hello:['Let’s play Minecraft instead.','Well, here we go.'],castle:['Home!'],quiet:['Let’s play Roblox instead.','Praise be to W[:']}:personality===steveAvatar?{hello:['I’ve seen tougher nights in Minecraft.'],take:['Lost a piece. Better protect my inventory.'],quiet:['Time to craft a plan.']}:personality===cynAvatar?{hello:['I think I remember how knights move.'],check:['Oops, my king!'],win:['Wait, I won?!']}:personality===akiAvatar?{hello:['Ready?'],quiet:['Hmm…','I see.']}:personality===gracifyAvatar?{hello:['Let’s make this a good game.'],quiet:['There might be a tactic here.']}:null;
+ return nextLine(special?.[event]||englishComments[event]||englishComments.quiet,chatter.at(-1)?.text);
+}
 function say(event,m,victim){
  const ply=history.length;
  const comments=selectedBot.avatar===cynAvatar?cynComments:
@@ -668,7 +691,8 @@ function say(event,m,victim){
    : selectedBot.avatar===akiAvatar
    ? akiLine(chatter.at(-1)?.text)
      : lines[event][selectedBot.elo/400-1];
- if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||'фигуру').replace('$',ruPiece[m.promo]||'');
+ if(language==='en'&&selectedBot.avatar!==wemmbuAvatar)text=englishBotLine(event);
+ if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||tr('фигуру')).replace('$',ruPiece[m.promo]||'');
  const label=Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1];
  chatter=[{label,text}];
  said.set(event,ply);
@@ -715,8 +739,8 @@ function showBalance(data){
  }
  markSkin();
  document.querySelectorAll('[data-balance]').forEach(el=>el.textContent=data.balance);
- $('wallet-info').textContent=fileWallet?'Баланс хранится в этом браузере.':
-   data.name?'Кошелёк игрока '+data.name:'Гостевой баланс привязан к этому браузеру.';
+ $('wallet-info').textContent=fileWallet?tr('Баланс хранится в этом браузере.'):
+   data.name?tr('Кошелёк игрока ')+data.name:tr('Гостевой баланс привязан к этому браузеру.');
 }
 if(fileWallet){
  try{showBalance({balance:Number(localStorage.getItem('wchess.coins'))})}catch{}
@@ -745,7 +769,7 @@ async function rewardWin(){
    round.paid=true;
    win.reward='+'+data.reward+' Wcoin';
    showBalance(data);
- }catch{win.reward='Не удалось начислить Wcoin'}
+ }catch{win.reward=tr('Не удалось начислить Wcoin')}
  finally{
    round.pending=false;
    if(result===win)$('reward').textContent=win.reward;
@@ -771,11 +795,11 @@ function startGame(bot,keepColor=false){
   }
   $('bot-label').textContent=bot.name;
   $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
-  $('talk').lang=$('coach').lang=bot.avatar===wemmbuAvatar?'en':'ru';
+  $('talk').lang=bot.avatar===wemmbuAvatar?'en':language;$('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
   $('bot-rating').textContent=bot.elo+' ELO';
   $('player-avatar').replaceChildren(chessPiece('k',playerSide));
-  $('player-color').textContent=playerSide==='w'?'Белые':'Чёрные';
+  $('player-color').textContent=playerSide==='w'?tr('Белые'):tr('Чёрные');
   timeline=[];
   if(!online)saveFrame();
   render();if(!online)startClock(3000);
@@ -788,7 +812,7 @@ const gameSound=(()=>{
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   function update(){
     button.setAttribute('aria-pressed',String(enabled));
-    button.title=enabled?'Выключить звук':'Включить звук';
+    button.title=enabled?tr('Выключить звук'):tr('Включить звук');
   }
   function unlock(){
     if(!enabled||ctx?.state==='running')return;
@@ -929,9 +953,9 @@ function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,vali
   }
   if(motion){
     const title=document.createElement('div'),detail=document.createElement('small');
-    title.className='fx-title';title.textContent=result.kind==='mate'?'Мат':result.kind==='draw'?(result.reason==='Пат'?'Пат':'Ничья'):'Сдача';
-    if(!free)detail.textContent=$('score').textContent+' · '+(result.kind==='draw'?'Ничья':result.winner===playerSide?'Твоя победа':'Победа '+selectedBot.name);
-    if(free)detail.textContent=result.kind==='draw'?'½–½':result.winner==='w'?'Победа белых':'Победа чёрных';
+    title.className='fx-title';title.textContent=result.kind==='mate'?tr('Мат'):result.kind==='draw'?(result.reason==='Пат'?tr('Пат'):tr('Ничья')):tr('Сдача');
+    if(!free)detail.textContent=$('score').textContent+' · '+(result.kind==='draw'?tr('Ничья'):result.winner===playerSide?tr('Твоя победа'):tr('Победа ')+selectedBot.name);
+    if(free)detail.textContent=result.kind==='draw'?'½–½':result.winner==='w'?tr('Победа белых'):tr('Победа чёрных');
     title.append(detail);layer.append(title);
   }
 }
@@ -1031,8 +1055,8 @@ function startClock(ms){
       clock.replaceChildren(number);
       gameSound('tick');
     }
-    $('game-status').textContent='До начала партии';
-    $('game-detail').textContent=playerSide==='w'?'Ты играешь белыми':'Ты играешь чёрными';
+    $('game-status').textContent=tr('До начала партии');
+    $('game-detail').textContent=playerSide==='w'?tr('Ты играешь белыми'):tr('Ты играешь чёрными');
     $('resign').disabled=true;
     clockTimer=setTimeout(tick,Math.max(1,left-(digit-1)*1000));
   }
@@ -1094,7 +1118,7 @@ function planSquare(i){
     premove={...move,ply:history.length,piece:position.board[selected]};
     selected=-1;
     const b=$('premove-cancel');b.hidden=false;
-    b.textContent='Предход '+engine.square(move.from)+' → '+engine.square(move.to)+(move.promo?'=Q':'')+'  × Отменить';
+    b.textContent=tr('Предход ')+engine.square(move.from)+' → '+engine.square(move.to)+(move.promo?'=Q':'')+tr('  × Отменить');
   }else{
     const next=i!==selected&&engine.color(position.board[i])===playerSide?i:-1;
     clearPlan();selected=next;
@@ -1122,7 +1146,7 @@ function renderBoard(){
       if(m.to===i&&(m.ep||m.castle)){
         button.classList.add(m.ep?'passant':'castling');
         button.dataset.special=m.ep?'e.p.':m.castle==='k'?'O-O':'O-O-O';
-        button.title=m.ep?'Взятие на проходе':m.castle==='k'?'Короткая рокировка':'Длинная рокировка';
+        button.title=m.ep?tr('Взятие на проходе'):m.castle==='k'?tr('Короткая рокировка'):tr('Длинная рокировка');
       }
     }
     if(training&&lesson&&!pendingPromotion){
@@ -1152,25 +1176,25 @@ function renderStatus(){
   const check=engine.check(position), mine=position.turn===playerSide;
   const reason=!result&&mine&&!pendingPromotion?engine.claimable(position,keys):'';
   $('claim').hidden=!reason;
-  $('claim').textContent='Заявить ничью · '+reason;
+  $('claim').textContent=tr('Заявить ничью · ')+tr(reason);
   $('outcome').hidden=!result;
   $('reward').textContent=result?.reward||'';
   let headline,detail;
   if(result){
     const drawn=result.kind==='draw';
-    headline=drawn?'Ничья':result.winner===playerSide?'Ты победил!':'Победа '+selectedBot.name;
-    detail=drawn?result.reason:result.kind==='mate'?'Мат':'Сдача';
+    headline=drawn?tr('Ничья'):result.winner===playerSide?tr('Ты победил!'):tr('Победа ')+selectedBot.name;
+    detail=drawn?tr(result.reason):result.kind==='mate'?tr('Мат'):tr('Сдача');
     $('score').textContent=drawn?'½–½':result.winner==='w'?'1–0':'0–1';
     $('verdict').textContent=detail+' · '+headline;
-    if(detail==='Пат')detail+=' — нет допустимых ходов, король не под шахом.';
-    if(detail==='Мат')detail+=' — король под шахом, защиты нет.';
-  }else if(pendingPromotion){headline='Превращение пешки';detail='Выбери фигуру на доске.'}
-  else{headline=mine?'Твой ход':selectedBot.name+' думает…';detail=check?(mine?'Тебе шах!':'Шах сопернику.'):mine?'Выбери фигуру и поле назначения.':''}
+    if(detail===tr('Пат'))detail+=tr(' — нет допустимых ходов, король не под шахом.');
+    if(detail===tr('Мат'))detail+=tr(' — король под шахом, защиты нет.');
+  }else if(pendingPromotion){headline=tr('Превращение пешки');detail=tr('Выбери фигуру на доске.')}
+  else{headline=mine?tr('Твой ход'):selectedBot.name+tr(' думает…');detail=check?(mine?tr('Тебе шах!'):tr('Шах сопернику.')):mine?tr('Выбери фигуру и поле назначения.'):''}
   $('game-status').textContent=headline;$('game-detail').textContent=detail;
-  if(online&&!result&&position.turn!==playerSide){$('game-status').textContent='Ход соперника';$('game-detail').textContent=check?'Шах сопернику':''}
-  if(planning()&&!check)$('game-detail').textContent='Можно сделать предход';
+  if(online&&!result&&position.turn!==playerSide){$('game-status').textContent=tr('Ход соперника');$('game-detail').textContent=check?tr('Шах сопернику'):''}
+  if(planning()&&!check)$('game-detail').textContent=tr('Можно сделать предход');
   $('resign').disabled=!!result||clockActive;
-  if(clockActive){$('game-status').textContent='До начала партии';$('game-detail').textContent=playerSide==='w'?'Ты играешь белыми':'Ты играешь чёрными'}
+  if(clockActive){$('game-status').textContent=tr('До начала партии');$('game-detail').textContent=playerSide==='w'?tr('Ты играешь белыми'):tr('Ты играешь чёрными')}
 }
 $('claim').onclick=()=>{if(online){requestRoom('claim');return}
   if(result||pendingPromotion||position.turn!==playerSide)return;
@@ -1342,15 +1366,15 @@ function openingName(moves,positions){
  return name;
 }
 function renderHistory(){
-  $('opening').textContent=openingName(history,keys);
+  $('opening').textContent=tr(openingName(history,keys));
   const n=history.length,end=online?n:timeline.length-1;
   if(!online){
     $('move-index').textContent=n+' / '+end;
     $('move-first').disabled=$('move-prev').disabled=n===0;
     $('move-next').disabled=$('move-end').disabled=n===end;
     if(n<end){
-      $('game-status').textContent='Просмотр партии';
-      $('game-detail').textContent=position.turn===playerSide?'Другой ход заменит продолжение партии.':'Сейчас ход бота. Перейди ещё на ход назад или вперёд.';
+      $('game-status').textContent=tr('Просмотр партии');
+      $('game-detail').textContent=position.turn===playerSide?tr('Другой ход заменит продолжение партии.'):tr('Сейчас ход бота. Перейди ещё на ход назад или вперёд.');
       $('resign').disabled=true;$('claim').hidden=true;
     }
   }
@@ -1387,7 +1411,7 @@ function cancelPromotion(){
 function renderPromotion(){
   const el=$('promotion');el.hidden=!pendingPromotion;
   if(!pendingPromotion){el.replaceChildren();return}
-  const label=document.createElement('strong');label.textContent='Превращение на '+engine.square(pendingPromotion[0].to);
+  const label=document.createElement('strong');label.textContent=tr('Превращение на ')+engine.square(pendingPromotion[0].to);
   const choices=document.createElement('div');choices.className='choices';
   for(const m of pendingPromotion){
     const b=document.createElement('button');b.type='button';
@@ -1395,7 +1419,7 @@ function renderPromotion(){
     const caption=document.createElement('small');caption.textContent=ruPiece[m.promo];b.append(caption);
     b.onclick=()=>{if(pendingPromotion?.includes(m))commit(m)};choices.append(b);
   }
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='cancel';cancel.textContent='Отмена';cancel.onclick=cancelPromotion;
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='cancel';cancel.textContent=tr('Отмена');cancel.onclick=cancelPromotion;
   el.replaceChildren(label,choices,cancel);choices.children[0].focus?.();
 }
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
@@ -1441,8 +1465,8 @@ function commit(m){
   }
   react(before,valid,previous);
   if(result&&training&&report&&position.turn!==playerSide){
-    if(result.kind==='draw')report={grade:san+' · Ничья',tone:'warn',text:'Партия завершилась вничью.'};
-    else report={grade:san+' · Мат',tone:'good',text:'Ты поставил мат. Король соперника не может спастись.'};
+    if(result.kind==='draw')report={grade:san+tr(' · Ничья'),tone:'warn',text:tr('Партия завершилась вничью.')};
+    else report={grade:san+tr(' · Мат'),tone:'good',text:tr('Ты поставил мат. Король соперника не может спастись.')};
   }
   const queued=resolvePlan();
   saveFrame();
@@ -1483,23 +1507,23 @@ $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');retur
 
 let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
-function errorMsg(t){$('online-error').textContent=t;$('online-error').hidden=!t}
+function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 let watching='',matchId='',friendStamp='',lastDuel='';
 function stopOnline(){
  watching=matchId=friendStamp=lastDuel='';
  $('watch-view').hidden=true;$('watch-board').replaceChildren();
  epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
  if(online){
-  online=false;game.classList.remove('online');heading.textContent='Игра с ботом';$('choose-other').textContent='← Боты';playerName.textContent='Guest';training=savedTraining;
+  online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
  }
 }
 function openLobby(){
  $('lobby').hidden=false;
- if(location.protocol==='file:'){errorMsg('Для сетевой игры открой сайт через сервер Wchess.');return}
+ if(location.protocol==='file:'){errorMsg(tr('Для сетевой игры открой сайт через сервер Wchess.'));return}
  requestRoom('state');poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom('state')},1100);
 }
 function openFriends(){
- if(location.protocol==='file:'){errorMsg('Друзья доступны через сервер Wchess.');return}
+ if(location.protocol==='file:'){errorMsg(tr('Друзья доступны через сервер Wchess.'));return}
  $('friend-main').hidden=true;$('friend-login').hidden=true;
  $('friend-info').textContent='';$('friend-list').replaceChildren();
  requestRoom('friends');
@@ -1544,13 +1568,13 @@ function displayFriends(data,action){
  lastDuel=g?.code||'-';
  if(action==='watch'){
    const v=data.watch;
-   if(!v){showPage('friends');$('friend-info').textContent='Партия завершена или просмотр недоступен.';return}
+   if(!v){showPage('friends');$('friend-info').textContent=tr('Партия завершена или просмотр недоступен.');return}
    $('watch-view').hidden=false;$('friend-main').hidden=true;
    const stamp=v.code+'-'+v.ply;
    if(matchId===v.code&&$('watch-board').dataset.stamp===stamp&&$('watch-board').childElementCount)return;
    matchId=v.code;$('watch-board').dataset.stamp=stamp;
    $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;
-   $('watch-status').textContent='Наблюдение · Ход '+(1+Math.floor(v.ply/2))+' · '+(v.pos.turn==='w'?'Белые':'Чёрные')+(engine.check(v.pos)?' · Шах':'');
+   $('watch-status').textContent=tr('Наблюдение · Ход ')+(1+Math.floor(v.ply/2))+' · '+(v.pos.turn==='w'?tr('Белые'):tr('Чёрные'))+(engine.check(v.pos)?tr(' · Шах'):'');
    $('watch-board').replaceChildren(...v.pos.board.map((p,i)=>{
      const cell=document.createElement('div');
      cell.className='square '+((i%8+Math.floor(i/8))%2?'dark':'light')+([v.last?.from,v.last?.to].includes(i)?' last':'');
@@ -1560,7 +1584,7 @@ function displayFriends(data,action){
    return;
  }
  if(action==='invite')$('friend-nick').value='';
- if(action!=='friends')$('friend-info').textContent=({invite:'Заявка отправлена',challenge:'Вызов отправлен на 5 минут',befriend:'Теперь вы друзья'})[action]||'';
+ if(action!=='friends')$('friend-info').textContent=({invite:tr('Заявка отправлена'),challenge:tr('Вызов отправлен на 5 минут'),befriend:tr('Теперь вы друзья')})[action]||'';
  const rows=data.friends||[],stamp=JSON.stringify([account,rows,g?.code,!!g?.result]);
  if(friendStamp===stamp)return;
  friendStamp=stamp;
@@ -1568,33 +1592,33 @@ function displayFriends(data,action){
  function add(el,tag,text,cls=''){
    const node=document.createElement(tag);node.textContent=text;node.className=cls;el.append(node);return node;
  }
- if(g&&!g.result)add(list,'button',g.b?'Вернуться в партию':'Открыть комнату','action primary').onclick=()=>g.b?syncMatch(g):showPage('multiplayer');
- for(const [kind,label] of [['in','Входящие заявки'],['out','Отправленные заявки'],[undefined,'Мои друзья']]){
+ if(g&&!g.result)add(list,'button',g.b?tr('Вернуться в партию'):tr('Открыть комнату'),'action primary').onclick=()=>g.b?syncMatch(g):showPage('multiplayer');
+ for(const [kind,label] of [['in',tr('Входящие заявки')],['out',tr('Отправленные заявки')],[undefined,tr('Мои друзья')]]){
    const group=rows.filter(r=>r.pending===kind);
    if(!group.length&&kind)continue;
    add(list,'h2',label+' · '+group.length);
-   if(!group.length)add(list,'p','Введи ник друга выше, чтобы отправить заявку.');
+   if(!group.length)add(list,'p',tr('Введи ник друга выше, чтобы отправить заявку.'));
    for(const r of group){
      const row=add(list,'div','','friend-row'),peer=r.user;
      add(row,'strong',peer);
      function button(text,act,primary=false){
        add(row,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
          if(act==='watch'){watching=peer;matchId=''}
-         if(act==='unlink'&&!kind&&!confirm('Удалить '+peer+' из друзей?'))return;
+         if(act==='unlink'&&!kind&&!confirm(tr('Удалить ')+peer+tr(' из друзей?')))return;
          requestRoom(act,{peer,accepted:!kind});
        };
      }
-     if(kind==='in')button('Принять','befriend',true);
+     if(kind==='in')button(tr('Принять'),'befriend',true);
      if(!kind){
-       if(r.live)button('Смотреть партию','watch',true);
-       else if(r.busy)add(row,'small','В игре или комнате');
+       if(r.live)button(tr('Смотреть партию'),'watch',true);
+       else if(r.busy)add(row,'small',tr('В игре или комнате'));
        else if(r.challenge){
-         if(r.challenge!==account){add(row,'small','Вызывает на дуэль','live');button('Принять','duel',true)}
-         else add(row,'small','Вызов отправлен');
-         button(r.challenge===account?'Отозвать':'Отклонить','decline');
-       }else if(!g||g.result)button('На дуэль','challenge',true);
+         if(r.challenge!==account){add(row,'small',tr('Вызывает на дуэль'),'live');button(tr('Принять'),'duel',true)}
+         else add(row,'small',tr('Вызов отправлен'));
+         button(r.challenge===account?tr('Отозвать'):tr('Отклонить'),'decline');
+       }else if(!g||g.result)button(tr('На дуэль'),'challenge',true);
      }
-     button(kind==='in'?'Отклонить':kind?'Отменить':'Удалить','unlink');
+     button(kind==='in'?tr('Отклонить'):kind?tr('Отменить'):tr('Удалить'),'unlink');
    }
  }
 }
@@ -1611,7 +1635,7 @@ function displayRoom(data,action){
  $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
  $('new-room').hidden=!!g&&!g.result;
  $('resume-room').hidden=!g?.b;
- $('resume-room').textContent=g?.result?'Посмотреть результат':'Продолжить партию';
+ $('resume-room').textContent=g?.result?tr('Посмотреть результат'):tr('Продолжить партию');
  if(!g?.b)return;
  if(online||action==='join'||action==='resume'||(old?.code===g.code&&!old.b))syncMatch(g);
 }
@@ -1624,8 +1648,8 @@ function syncMatch(g){
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
   startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400},true);
-  $('bot-rating').textContent='Игрок';playerName.textContent=account;heading.textContent='Комната '+g.code;
-  $('choose-other').textContent='← Лобби';
+  $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=tr('Комната ')+g.code;
+  $('choose-other').textContent=tr('← Лобби');
  }
  if(g.result)stopClock();
  resetPlanner();
@@ -1635,7 +1659,7 @@ function syncMatch(g){
  legalMoves=engine.legal(position);keys=[];seen=stamp;
  const queued=resolvePlan();render();
  $('claim').hidden=!g.claim||!!result||playerSide!==position.turn;
- $('claim').textContent='Заявить ничью';
+ $('claim').textContent=tr('Заявить ничью');
  if(first&&!g.moves.length&&!result)startClock((g.localStart||0)-performance.now());
  if(animate)playEffects(previous,lastMove);else if(result||engine.check(position))playEffects();
  if(queued)commit(queued);
@@ -1653,10 +1677,10 @@ function requestRoom(action,extra={}){
    if(action==='watch'){showPage('friends')}
    errorMsg(data.error);return
  }
- if(!['friends','watch','state'].includes(action)||$('online-error').textContent.startsWith('Нет связи'))errorMsg('');
+ if(!['friends','watch','state'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
  if(['login','register','logout'].includes(action))$('pass').value='';
  displayRoom(data,action);
- }catch(e){if(generation===epoch)errorMsg('Нет связи с сервером. Повторяем подключение…')}
+ }catch(e){if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'))}
  finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false}}
  });
 }
@@ -1673,7 +1697,7 @@ const showcase=(()=>{
  let frames=[],index=-1,ply=0,timer,paused=reduced,buttons=[];
  function schedule(){
    clearTimeout(timer);
-   play.textContent=paused?'Продолжить':'Пауза';
+   play.textContent=paused?tr('Продолжить'):tr('Пауза');
    if(!paused&&!box.hidden&&!document.hidden)timer=setTimeout(()=>{
      if(ply===frames.length-1)next();
      else draw(ply+1,true);
@@ -1682,7 +1706,7 @@ const showcase=(()=>{
  function draw(at,animate=false){
    ply=at;
    const {pos,m}=frames[ply],end=ply===frames.length-1;
-   const status=end?(pos.turn==='w'?'Чёрные':'Белые')+' ставят мат':'Ход '+Math.max(1,Math.ceil(ply/2))+' из '+Math.ceil((frames.length-1)/2)+' · '+(pos.turn==='w'?'Белые':'Чёрные')+' ходят';
+   const status=end?(pos.turn==='w'?tr('Чёрные'):tr('Белые'))+tr(' ставят мат'):tr('Ход ')+Math.max(1,Math.ceil(ply/2))+tr(' из ')+Math.ceil((frames.length-1)/2)+' · '+(pos.turn==='w'?tr('Белые'):tr('Чёрные'))+tr(' ходят');
    $('screen-status').textContent=status;
    board.setAttribute('aria-label',games[index][0]+' · '+status);
    const squares=pos.board.map((p,i)=>{

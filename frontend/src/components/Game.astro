@@ -1,11 +1,11 @@
 <section class="game" id="game" hidden>
         <div class="game-top">
-          <button class="action" id="choose-other" type="button">← Боты</button>
-          <h1 class="section-heading">Игра с ботом</h1>
-          <button type="button" id="eval-switch" aria-pressed="false" aria-controls="evaluation" title="Показать или скрыть оценку позиции">Оценка</button>
-          <div class="mode-switch" role="group" aria-label="Режим партии">
-            <button type="button" id="learn" aria-pressed="false">Обучение</button>
-            <button type="button" id="duel" aria-pressed="true">Дуэль</button>
+          <button class="action" id="choose-other" type="button"><span data-ru="← Боты">← Bots</span></button>
+          <h1 class="section-heading"><span data-ru="Игра с ботом">Play a bot</span></h1>
+          <button type="button" id="eval-switch" aria-pressed="false" aria-controls="evaluation" title="Show or hide position evaluation" data-ru-title="Показать или скрыть оценку позиции"><span data-ru="Оценка">Evaluation</span></button>
+          <div class="mode-switch" role="group" aria-label="Game mode" data-ru-aria-label="Режим партии">
+            <button type="button" id="learn" aria-pressed="false"><span data-ru="Обучение">Learn</span></button>
+            <button type="button" id="duel" aria-pressed="true"><span data-ru="Дуэль">Duel</span></button>
           </div>
         </div>
         <div class="game-layout">
@@ -16,19 +16,19 @@
               <span class="turn-dot" aria-hidden="true"></span>
             </div>
             <div class="position-layout">
-              <div id="evaluation" class="eval-track" hidden role="meter" aria-label="Перевес белых" aria-valuemin="0" aria-valuemax="100">
+              <div id="evaluation" class="eval-track" hidden role="meter" aria-label="White advantage" data-ru-aria-label="Перевес белых" aria-valuemin="0" aria-valuemax="100">
                 <div id="eval-fill" class="eval-fill"></div>
                 <span id="eval-value" class="eval-value">0.0</span>
               </div>
             <div class="board-frame"><div id="board-fx" class="board-fx" aria-hidden="true"></div>
               <div id="round-clock" hidden role="status" aria-live="polite"></div><svg id="plan-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
-              <div class="board" id="board" role="group" aria-label="Шахматная доска"></div>
-              <div class="promotion" id="promotion" role="dialog" aria-label="Превращение пешки" hidden></div>
+              <div class="board" id="board" role="group" aria-label="Chessboard" data-ru-aria-label="Шахматная доска"></div>
+              <div class="promotion" id="promotion" role="dialog" aria-label="Pawn promotion" data-ru-aria-label="Превращение пешки" hidden></div>
             </div>
             </div>
             <div class="player-bar" id="player-bar">
               <div class="player-avatar" id="player-avatar"></div>
-              <div class="player-details"><strong>Guest</strong><span id="player-color"></span></div>
+              <div class="player-details"><strong><span data-ru="Гость">Guest</span></strong><span id="player-color"></span></div>
               <span class="turn-dot" aria-hidden="true"></span>
             </div>
 
@@ -36,45 +36,45 @@
           <aside class="game-panel">
             <div class="outcome" id="outcome" role="status" hidden><strong id="score"></strong><span id="verdict"></span><span id="reward"></span></div>
             <div id="planner-tools">
-              <button type="button" id="planner-toggle" aria-pressed="false" aria-controls="plan-layer">Разметка</button>
-              <button type="button" id="sound-toggle" aria-label="Звуки игры" aria-pressed="true">
+              <button type="button" id="planner-toggle" aria-pressed="false" aria-controls="plan-layer"><span data-ru="Разметка">Planner</span></button>
+              <button type="button" id="sound-toggle" aria-label="Game sounds" data-ru-aria-label="Звуки игры" aria-pressed="true">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 9h4l5-4v14l-5-4H3Z"/>
                   <path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
                   <path class="muted" d="m16 9 6 6m0-6-6 6"/>
                 </svg>
               </button>
-              <button type="button" id="planner-clear" hidden>Очистить</button>
-              <small id="planner-help" hidden>Нажми на клетку или протяни стрелку. Повтори для удаления. Shift — красный цвет. Esc — вернуться к ходам.</small>
+              <button type="button" id="planner-clear" hidden><span data-ru="Очистить">Clear</span></button>
+              <small id="planner-help" hidden><span data-ru="Нажми на клетку или протяни стрелку. Повтори для удаления. Shift — красный цвет. Esc — вернуться к ходам.">Tap a square or draw an arrow. Repeat to remove. Shift for red. Esc to return to play.</span></small>
             </div>
-            <div class="talk-box" lang="ru">
+            <div class="talk-box">
               <span id="talk-avatar" aria-hidden="true"></span>
-              <div class="talk-head"><strong id="talk-name"></strong><button id="mute-talk" type="button" aria-controls="talk">Скрыть реплики</button></div>
+              <div class="talk-head"><strong id="talk-name"></strong><button id="mute-talk" type="button" aria-controls="talk"><span data-ru="Скрыть реплики">Hide dialogue</span></button></div>
               <div id="talk" role="log" aria-live="polite" aria-atomic="true"></div>
             </div>
             <div class="game-status" aria-live="polite">
-              <strong id="game-status">Твой ход</strong>
-              <p id="game-detail"></p><button type="button" id="premove-cancel" hidden></button><button class="action" id="claim" hidden>Заявить ничью</button>
+              <strong id="game-status"><span data-ru="Твой ход">Your turn</span></strong>
+              <p id="game-detail"></p><button type="button" id="premove-cancel" hidden></button><button class="action" id="claim" hidden><span data-ru="Заявить ничью">Claim draw</span></button>
             </div>
-            <div class="coach" id="coach" hidden lang="ru" aria-live="polite">
+            <div class="coach" id="coach" hidden aria-live="polite">
               <div id="review" hidden><strong id="grade"></strong><p id="comment"></p></div>
               <div id="advice" hidden><strong id="speaker"></strong><p id="suggestion"></p></div>
             </div>
             <div class="history-title" id="opening" aria-live="polite"></div>
-            <div id="move-nav" role="group" aria-label="История партии">
-              <button id="move-first" title="В начало (Home)" aria-label="В начало">|‹</button>
-              <button id="move-prev" title="Назад (←)" aria-label="Назад">‹</button>
+            <div id="move-nav" role="group" aria-label="Game history" data-ru-aria-label="История партии">
+              <button id="move-first" title="First move (Home)" data-ru-title="В начало (Home)" aria-label="First move" data-ru-aria-label="В начало">|‹</button>
+              <button id="move-prev" title="Previous (←)" data-ru-title="Назад (←)" aria-label="Previous" data-ru-aria-label="Назад">‹</button>
               <span id="move-index"></span>
-              <button id="move-next" title="Вперёд (→)" aria-label="Вперёд">›</button>
-              <button id="move-end" title="В конец (End)" aria-label="В конец">›|</button>
+              <button id="move-next" title="Next (→)" data-ru-title="Вперёд (→)" aria-label="Next" data-ru-aria-label="Вперёд">›</button>
+              <button id="move-end" title="Last move (End)" data-ru-title="В конец (End)" aria-label="Last move" data-ru-aria-label="В конец">›|</button>
             </div>
-            <div class="history" id="history" aria-label="Move history"></div>
+            <div class="history" id="history" aria-label="Move history" data-ru-aria-label="История ходов"></div>
             <div class="game-actions">
               <button type="button" class="action primary" id="restart">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.1 7"/></svg>Новая партия
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.1 7"/></svg><span data-ru="Новая партия">New game</span>
               </button>
               <button type="button" class="action" id="resign">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4c6-4 9 4 15 0v10c-6 4-9-4-15 0"/></svg>Сдаться
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4c6-4 9 4 15 0v10c-6 4-9-4-15 0"/></svg><span data-ru="Сдаться">Resign</span>
               </button>
             </div>
           </aside>
