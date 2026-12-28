@@ -19,23 +19,68 @@
 </div>
 <div id="new-room"><button id="custom-room" type="button" class="action"><span data-ru="Создать модовую комнату">Create custom room</span></button> <button id="create-room" class="action primary"><span data-ru="Создать комнату">Create room</span></button><p><span data-ru="Или введи код от друга">Or enter a friend&#x27;s code</span></p><input id="join-code" maxlength="10" aria-label="Room code" data-ru-aria-label="Код комнаты" placeholder="Room code" data-ru-placeholder="Код комнаты"><button class="action" id="join-room"><span data-ru="Присоединиться">Join</span></button></div></div>
 <section id="variant-editor" class="variant-panel" hidden aria-labelledby="variant-editor-title">
- <h2 id="variant-editor-title"><span data-ru="Правила модовой партии">Custom game rules</span></h2>
- <p><span data-ru="Расставляй фигуры на трёх нижних рядах. Соперник получит зеркальную позицию. Рокировка отключена, победа по мату. Wcoin не начисляются.">Place pieces on the bottom three ranks. Your opponent receives a mirrored setup. Castling is off, checkmate wins, and Wcoin are not awarded.</span></p>
- <div class="variant-layout">
-  <div><h3><span data-ru="Стартовая позиция">Starting position</span></h3><div id="variant-board" class="variant-board"></div><div class="variant-actions"><button class="action" id="variant-reset" type="button"><span data-ru="Начальная позиция">Starting position</span></button><button class="action" id="variant-clear" type="button"><span data-ru="Очистить">Clear</span></button></div><div id="variant-palette" class="variant-palette"></div></div>
-  <div><h3><span data-ru="Ходы фигур">Piece movement</span></h3><label for="variant-type"><span data-ru="Модовая фигура">Custom piece</span></label> <select id="variant-type"></select>
-  <p class="variant-hint"><span data-ru="↑ вперёд. Нажми клетку: прыжок → луч (только соседние клетки) → удалить. Зеркально для чёрных.">↑ Forward. Tap a square: jump → ray (adjacent squares only) → remove. Mirrored for Black.</span></p>
-  <div class="variant-coordinate-form">
-   <label><span data-ru="Вперёд (−7…7)">Forward (−7…7)</span><input id="variant-forward" type="number" min="-7" max="7" step="1" value="1"></label>
-   <label><span data-ru="Вправо (−7…7)">Right (−7…7)</span><input id="variant-right" type="number" min="-7" max="7" step="1" value="0"></label>
-   <label><span data-ru="Тип хода">Move type</span><select id="variant-move-mode"><option value="0" data-ru="Прыжок">Jump</option><option value="1" data-ru="Луч">Ray</option></select></label>
-   <button class="action" type="button" id="variant-add-vector"><span data-ru="Задать">Set move</span></button><button class="action" type="button" id="variant-remove-vector"><span data-ru="Удалить">Remove</span></button>
-  </div><div id="variant-moves" class="variant-moves" role="group" aria-label="Movement grid" data-ru-aria-label="Сетка ходов"></div><div class="variant-key"><span data-ru="● Прыжок">● Jump</span><span data-ru="↗ Луч">↗ Ray</span></div>
-  <div class="variant-actions"><button type="button" class="action" id="variant-default-moves"><span data-ru="Ходы по умолчанию">Reset movement</span></button><button type="button" class="action" id="variant-clear-moves"><span data-ru="Очистить ходы">Clear moves</span></button></div>
+ <div class="rule-header">
+  <h2 id="variant-editor-title" tabindex="-1"></h2>
+  <button type="button" class="rule-link" id="variant-close"><span data-ru="Отмена">Cancel</span></button>
+ </div>
+ <div id="variant-setup" class="variant-layout">
+  <div class="rule-stage">
+   <div id="variant-board" class="variant-board"></div>
+   <div class="rule-tools">
+    <button class="rule-link" id="layout-undo" type="button"><span data-ru="Отменить">Undo</span></button>
+    <button class="rule-link" id="variant-reset" type="button"><span data-ru="Как в шахматах">Original setup</span></button>
+    <button class="rule-link" id="variant-clear" type="button"><span data-ru="Очистить">Clear</span></button>
+   </div>
+  </div>
+  <div class="rule-options">
+   <div class="piece-focus">
+    <div id="variant-selected"></div>
+    <button id="edit-piece" class="action" type="button"><span data-ru="Настроить ходы">Edit moves</span></button>
+   </div>
+   <p class="rule-guide" id="placement-hint"></p>
+   <h3><span data-ru="Особые фигуры">Custom pieces</span></h3>
+   <div id="variant-palette" class="variant-palette"></div>
+   <h3><span data-ru="Обычные фигуры">Standard pieces</span></h3>
+   <div id="standard-palette" class="variant-palette"></div>
+   <p class="rule-note"><span data-ru="Чёрные получат такую же расстановку. В модовой партии нет рокировки и награды Wcoin.">Black mirrors your setup. Custom games have no castling or Wcoin rewards.</span></p>
   </div>
  </div>
- <p id="variant-error" role="alert"></p>
- <div class="variant-actions"><button type="button" class="action primary" id="variant-save"></button><button type="button" class="action" id="variant-close"><span data-ru="Отмена">Cancel</span></button></div>
+ <div id="movement-editor" class="variant-layout" hidden>
+  <div class="rule-stage">
+   <div id="variant-moves" class="variant-board" role="group" aria-label="Practice board" data-ru-aria-label="Пробная доска"></div>
+   <div class="rule-tools">
+    <button type="button" class="rule-link" id="move-anchor"><span data-ru="Переставить фигуру">Move starting square</span></button>
+    <button type="button" class="rule-link" id="center-anchor"><span data-ru="В центр">Center piece</span></button>
+   </div>
+  </div>
+  <div class="rule-options">
+   <div class="rule-modes" id="rule-modes">
+    <button id="mode-jump" type="button"><span data-ru="Прыжок">Jump</span></button>
+    <button id="mode-line" type="button"><span data-ru="По линии">Slide</span></button>
+    <button id="mode-test" type="button"><span data-ru="Проверить">Try moves</span></button>
+   </div>
+   <p class="rule-guide" id="move-guide"></p>
+   <div class="rule-legend"><span data-ru="Точка — прыжок">Dot — jump</span><span data-ru="Кольцо — по линии">Ring — slide</span></div>
+   <h3><span data-ru="Скопировать ходы">Copy moves from</span></h3>
+   <div id="move-presets" class="variant-palette"></div>
+   <div class="rule-tools">
+    <button type="button" class="rule-link" id="moves-undo"><span data-ru="Отменить">Undo</span></button>
+    <button type="button" class="rule-link" id="variant-default-moves"><span data-ru="Вернуть исходные">Restore default</span></button>
+    <button type="button" class="rule-link" id="variant-clear-moves"><span data-ru="Очистить">Clear moves</span></button>
+   </div>
+   <p id="move-summary" class="rule-note"></p>
+   <details id="move-details">
+    <summary><span data-ru="Все ходы этой фигуры">All moves for this piece</span></summary>
+    <div id="move-list"></div>
+   </details>
+  </div>
+ </div>
+ <div class="rule-footer">
+  <div class="rule-status"><p id="variant-error" role="alert"></p><span id="rule-feedback" role="status"></span></div>
+  <button type="button" class="rule-link" id="rule-picker"></button>
+  <button type="button" class="action primary" id="variant-save"></button>
+  <button type="button" class="action primary" id="moves-done" hidden><span data-ru="Сохранить ходы">Save moves</span></button>
+ </div>
 </section>
 <section id="variant-offer" class="variant-panel" hidden aria-labelledby="variant-offer-title">
  <h2 id="variant-offer-title"><span data-ru="Внимание: модифицированная партия">Warning: modified game</span></h2>

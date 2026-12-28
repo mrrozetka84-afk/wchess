@@ -4,10 +4,33 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../backend/database.js';
 import { service } from '../backend/service.js';
-import { MOD_IDS, defaultVariant, normalizeVariant, variantPosition } from '../frontend/public/variants.js';
+import { preview, toggleMove } from '../frontend/public/move-editor.js';
+import { standardMoves, MOD_IDS, defaultVariant, normalizeVariant, variantPosition } from '../frontend/public/variants.js';
 import { ChessEngine } from '../frontend/public/engine.js';
 
+function editorScenarios(){
+  const jump=toggleMove([],35,18,false).rules;
+  assert.deepEqual(jump,[[2,-1,0]]);
+  assert.equal(toggleMove(jump,35,18,true).error,'direction');
+  const mixed=toggleMove(jump,35,3,true).rules;
+  assert.deepEqual([...preview(mixed,35).keys()],[18,27,19,11,3]);
+  assert.deepEqual(toggleMove(mixed,35,19,true).rules,jump);
+  assert.deepEqual(toggleMove(mixed,35,27,false).rules,[[2,-1,0],[1,0,0]]);
+  assert.deepEqual(toggleMove(jump,35,18,false).rules,[]);
+  for(let from=0;from<64;from++){
+    const knight=preview(standardMoves.n,from);
+    const queen=preview(standardMoves.q,from);
+    for(let to=0;to<64;to++){
+      const rows=Math.abs((from>>3)-(to>>3)),cols=Math.abs(from%8-to%8);
+      assert.equal(knight.has(to),rows*cols===2);
+      assert.equal(queen.has(to),from!==to&&(!rows||!cols||rows===cols));
+      if(from!==to)assert.deepEqual([...preview(toggleMove([],from,to,false).rules,from).keys()],[to]);
+    }
+  }
+}
+
 export async function scenarios(Database, repository) {
+  editorScenarios();
   const temp=mkdtempSync(join(tmpdir(),'wchess-test-'));
   const path=join(temp,'test.sqlite');
   let db, handle;
@@ -121,7 +144,14 @@ export async function scenarios(Database, repository) {
     assert.equal(db.prepare('SELECT count(*) AS n FROM matchmaking').get().n,0);
     await c.run('login',{name:'carol',password});
     // Custom rooms: validated mirrored setup, explicit consent, immutable rules.
-    assert.equal(MOD_IDS.length,20);
+    assert.equal(MOD_IDS.length,10);
+    assert.deepEqual(Object.keys(defaultVariant().rules),MOD_IDS);
+    const retired=defaultVariant();
+    retired.layout[0]='z';
+    assert.throws(()=>normalizeVariant(retired),/Invalid custom rules/);
+    const injected=defaultVariant();
+    injected.rules.z=[[1,0,0]];
+    assert.throws(()=>normalizeVariant(injected),/Invalid custom rules/);
     const variant=defaultVariant();
     variant.layout[16]='a';
     variant.rules.a=[[3,0,0],[1,0,1],[2,0,0]];

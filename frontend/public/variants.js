@@ -7,33 +7,40 @@ const definitions=[
  ['a','Archbishop','Архиепископ','◇',[...bishop,...knight]],
  ['c','Chancellor','Канцлер','✚',[...rook,...knight]],
  ['d','Dragon','Дракон','▲',[...rook,...leaps(diagonals)]],
- ['e','Elephant','Слон-боевой','◆',leaps(jumps(2,2))],
- ['f','Ferz','Ферзь-старший','✦',leaps(diagonals)],
  ['g','Griffin','Грифон','✿',[...bishop,...leaps(axes)]],
  ['h','Hawk','Ястреб','◈',leaps(jumps(3,2))],
- ['i','Ibex','Ибекс','⌁',leaps(jumps(3,1))],
  ['j','Jester','Шут','✣',[...knight,...leaps(diagonals)]],
  ['l','Lion','Лев','✷',[...king,...leaps(jumps(2,0))]],
- ['m','Marshal','Маршал','▣',[...rook,...leaps(jumps(2,2))]],
- ['o','Oracle','Оракул','◉',[...bishop,...leaps(jumps(2,0))]],
  ['s','Sentinel','Страж','⬟',leaps(axes)],
- ['t','Tower','Башня','▥',leaps(jumps(3,0))],
  ['u','Unicorn','Единорог','✧',[...knight,...leaps(jumps(3,1))]],
  ['v','Viper','Гадюка','≈',leaps([[1,0],[1,1],[1,-1],[-1,0],[-2,0]])],
- ['w','Wizard','Волшебник','✴',leaps(jumps(3,3))],
- ['x','Crossbow','Арбалет','✕',[...leaps(jumps(2,0)),...leaps(diagonals)]],
- ['y','Yak','Як','⬢',leaps(jumps(3,2)).concat(leaps(axes))],
- ['z','Zebra','Зебра','≋',leaps(jumps(3,2)).concat(leaps(jumps(2,1)))]
 ];
 export const MOD_PIECES=Object.freeze(Object.fromEntries(definitions.map(([id,en,ru,symbol,moves])=>[id,{id,en,ru,symbol,moves}])));
-export const MOD_IDS=Object.keys(MOD_PIECES);
+export const MOD_IDS=Object.freeze(Object.keys(MOD_PIECES));
+// Metadata only, so pre-update games remain playable without reintroducing retired pieces.
+const archived={
+  e:{en:'Elephant',ru:'Слон-боевой',symbol:'◆'},
+  f:{en:'Ferz',ru:'Ферзь-старший',symbol:'✦'},
+  i:{en:'Ibex',ru:'Ибекс',symbol:'⌁'},
+  m:{en:'Marshal',ru:'Маршал',symbol:'▣'},
+  o:{en:'Oracle',ru:'Оракул',symbol:'◉'},
+  t:{en:'Tower',ru:'Башня',symbol:'▥'},
+  w:{en:'Wizard',ru:'Волшебник',symbol:'✴'},
+  x:{en:'Crossbow',ru:'Арбалет',symbol:'✕'},
+  y:{en:'Yak',ru:'Як',symbol:'⬢'},
+  z:{en:'Zebra',ru:'Зебра',symbol:'≋'}
+};
+export const knownModIds=[...MOD_IDS,...Object.keys(archived)];
+export const cataloguePiece=id=>MOD_PIECES[id]??archived[id];
+export const standardMoves={n:knight,b:bishop,r:rook,q:[...rook,...bishop],k:king};
 export const MAX_RULES=32;
-export const pieceName=(id,lang='en')=>MOD_PIECES[id]?.[lang==='ru'?'ru':'en'];
+export const pieceName=(id,lang='en')=>cataloguePiece(id)?.[lang==='ru'?'ru':'en'];
 export function defaultVariant(){
  return {layout:[...Array(8).fill(null),...'pppppppp',...'rnbqkbnr'],rules:Object.fromEntries(MOD_IDS.map(id=>[id,MOD_PIECES[id].moves.map(x=>[...x])]))};
 }
 export function normalizeVariant(input){
  if(!input||!Array.isArray(input.layout)||input.layout.length!==24||!input.rules||typeof input.rules!=='object'||Array.isArray(input.rules))throw Error('Invalid custom rules');
+ if(Object.keys(input.rules).some(id=>!MOD_IDS.includes(id)))throw Error('Invalid custom rules');
  const layout=input.layout.map(p=>{if(p===null)return null;if(typeof p!=='string'||p.length!==1||!('pnbrqk'.includes(p)||Object.hasOwn(MOD_PIECES,p)))throw Error('Invalid custom rules');return p;});
  if(layout.filter(p=>p==='k').length!==1)throw Error('Exactly one king per side is required');
  const rules={};
@@ -67,7 +74,7 @@ export function customTargets(board,from,side,vectors,visit){
  return false;
 }
 export function variantPieceSVG(id,side){
- const p=MOD_PIECES[id];if(!p)return '';
+ const p=cataloguePiece(id);if(!p)return '';
  const fill=side==='w'?'#f7f4e8':'#273445',edge=side==='w'?'#263447':'#111822',ink=side==='w'?'#263447':'#d7e5f7';
  // Distinct glyph and letter remain legible on a phone-sized board.
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M25 67L32 54V23L48 10L64 23V54L71 67L80 78V86H16V78Z" fill="'+fill+'" stroke="'+edge+'" stroke-width="4" stroke-linejoin="round"/><text x="48" y="46" font-family="Arial,sans-serif" text-anchor="middle" font-size="31" font-weight="bold" fill="'+ink+'">'+p.symbol+'</text><text x="48" y="64" font-family="Arial,sans-serif" text-anchor="middle" font-size="17" font-weight="bold" fill="'+ink+'">'+id.toUpperCase()+'</text><path d="M22 78H74" stroke="'+ink+'" stroke-width="2"/></svg>';

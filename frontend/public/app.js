@@ -1,5 +1,5 @@
 import { animateMove, motionAllowed } from './motion.js';
-import { MOD_PIECES, MOD_IDS, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
+import { cataloguePiece, knownModIds, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
 import { createVariantUI } from './variant-ui.js';
 import { tr, language, localizeStatic, switchLanguage } from './locale.js';
 import { ChessEngine } from './engine.js';
@@ -125,7 +125,7 @@ function classicPiece(type,side){
 function pieceSource(type,side,skin){
   const key=skin+side+type;
   if(!pieceImages[key]){
-    const svg=Object.hasOwn(MOD_PIECES,type)?variantPieceSVG(type,side):skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
+    const svg=cataloguePiece(type)?variantPieceSVG(type,side):skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
     pieceImages[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   }
   return pieceImages[key];
@@ -202,7 +202,7 @@ function cancelBot(){
 }
 let training=false, lesson=null, report=null;
 const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
-for(const id of MOD_IDS)ruPiece[id]=modPieceName(id,language);
+for(const id of knownModIds)ruPiece[id]=modPieceName(id,language);
 const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('ладью'),q:tr('ферзя')};
 function moveText(pos,m){
  const pt=pos.board[m.from].toLowerCase();

@@ -1,5 +1,5 @@
 /* Keep the board geometry and pointer targets fixed during every move. */
-.board .square.in-flight { z-index: 3; overflow: visible }
+.board .square.in-flight, .variant-board .square.in-flight { z-index: 3; overflow: visible }
 .board .in-flight .piece { pointer-events: none }
 .board .square .taken-piece { z-index: 0; pointer-events: none }
 
@@ -34,7 +34,7 @@
   #skin-message:not(:empty), #premove-cancel:not([hidden]), #reward:not(:empty) {
     animation: line-in 185ms var(--settle) backwards;
   }
-  .variant-moves .vector-edited { animation: vector-tap 290ms ease-out }
+  #variant-moves .vector-edited { animation: vector-tap 290ms ease-out }
   .variant-palette [aria-pressed=true] img, .palette [aria-pressed=true] img {
     transform: translateY(-4%) scale(1.05);
   }
