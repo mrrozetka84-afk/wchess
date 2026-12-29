@@ -739,6 +739,11 @@ let botRound=null;
 const fileWallet=location.protocol==='file:';
 function showBalance(data){
  const label=data.name||data.guest;
+ if(label){
+   const rating=data.name&&Number.isInteger(data.elo)?data.elo+' Elo':'';
+   $('nav-elo').textContent=$('my-elo').textContent=rating;
+   $('nav-elo').hidden=!rating;
+ }
  if(label){document.querySelector('.avatar').textContent=label[0].toUpperCase();document.querySelector('.username').textContent=label;}
  if(!Number.isSafeInteger(data.balance))return;
  walletBalance=data.balance;
@@ -1655,6 +1660,7 @@ function displayFriends(data,action){
    for(const r of group){
      const row=add(list,'div','','friend-row'),peer=r.user;
      add(row,'strong',peer);
+     if(Number.isInteger(r.elo))add(row,'small',r.elo+' Elo','friend-elo');
      function button(text,act,primary=false){
        add(row,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
          if(act==='watch'){
@@ -1731,10 +1737,18 @@ function syncMatch(g){
   $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.variant?(language==='ru'?'Модовая игра':'Custom game')+' · '+g.code:g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
   $('choose-other').textContent=tr('← Лобби');
  }
+ if(g.ratings){
+   $('bot-rating').textContent=g.ratings[engine.opposite(playerSide)]+' Elo';
+   $('player-color').textContent=(playerSide==='w'?tr('Белые'):tr('Чёрные'))+' · '+g.ratings[playerSide]+' Elo';
+ }
  if(g.result)stopClock();
  resetPlanner();
  const animate=!first&&history.length+1===g.moves.length;
  if(g.result?.winner===playerSide&&g.result.rewardAmount)g.result.reward='+'+g.result.rewardAmount+' Wcoin';
+ if(g.result?.eloChange){
+   const delta=g.result.eloChange[playerSide];
+   g.result.reward=[(delta>0?'+':'')+delta+' Elo',g.result.reward].filter(Boolean).join(' · ');
+ }
  position=g.pos;history=g.moves;lastMove=g.last||null;result=g.result;selected=-1;pendingPromotion=null;
  legalMoves=engine.legal(position);keys=[];seen=stamp;
  const queued=resolvePlan();render();

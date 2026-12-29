@@ -1,3 +1,4 @@
+import { initialElo, eloChange } from './elo.js';
 import crypto from 'node:crypto';
 import { ChessEngine } from '../frontend/public/engine.js';
 import { normalizeVariant, variantPosition } from '../frontend/public/variants.js';
@@ -39,13 +40,16 @@ export function service(db, repo, days=30) {
  function credit(match,owner){
   run('INSERT OR IGNORE INTO coin_rewards VALUES(?,?,?)',match,owner,WIN_COINS);
  }
+ function rating(name){
+   return one('SELECT elo FROM ratings WHERE name=?',name)?.elo??initialElo;
+ }
  function wallet(owner){
   const earned=one('SELECT COALESCE(SUM(amount),0) AS total FROM coin_rewards WHERE owner=?',owner).total;
   const spent=one('SELECT COALESCE(SUM(amount),0) AS total FROM skin_purchases WHERE owner=?',owner).total;
   const purchased=statement('SELECT skin FROM skin_purchases WHERE owner=?').all(owner).map(r=>r.skin);
   const ownedSkins=skins.filter(s=>s.price===0 || purchased.includes(s.id)).map(s=>s.id);
   const selection=one('SELECT skin FROM skin_selection WHERE owner=?',owner)?.skin;
-  return {balance:earned-spent,ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
+  return {elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent,ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
  }
  // Local bot games supply a move list, never a coin amount.
  function botReward(owner,d){
@@ -130,7 +134,7 @@ export function service(db, repo, days=30) {
     const user=r.lo===name?r.hi:r.lo;
     if(!r.accepted)return {user,pending:r.sender===name?'out':'in'};
     const g=room(current(user)||'');
-    return {user,live:!!g?.b&&!g.result&&g.w!==name&&g.b!==name,
+    return {user,elo:rating(user),live:!!g?.b&&!g.result&&g.w!==name&&g.b!==name,
       busy:!!g&&!g.result,challenge:r.expires>now?r.challenger:null};
   });
   return {friends};
@@ -149,6 +153,20 @@ export function service(db, repo, days=30) {
  function save(g){
   if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
   if(g.b && !g.variant && g.result?.winner) g.result.rewardAmount = WIN_COINS;
+  // Inside the same transaction as the result. A finished room rejects further
+  // moves, resignations and draw claims, including repeated network requests.
+  if(g.b&&!g.variant){
+    if(!g.ratings)g.ratings={w:rating(g.w),b:rating(g.b)};
+    if(g.result&&!g.result.eloChange){
+      const delta=eloChange(g.ratings.w,g.ratings.b,g.result.winner);
+      for(const side of ['w','b']){
+        g.ratings[side]+=delta[side];
+        run('INSERT INTO ratings(name,elo) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET elo=excluded.elo',
+          g[side],g.ratings[side]);
+      }
+      g.result.eloChange=delta;
+    }
+  }
   repo.saveRoom(g);
   // A reserved player can no longer be paired by matchmaking.
   for(const name of [g.w,g.b])if(name)run('DELETE FROM matchmaking WHERE name=?',name);

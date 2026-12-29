@@ -459,3 +459,10 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   min-height:32px;color:var(--muted);background:var(--panel)}
 #voice-toggle[aria-pressed=true]{background:#344e6a;color:var(--accent)}
 #voice-toggle:hover{border-color:var(--accent)}
+
+.profile-label{display:grid;min-width:0;text-align:left}
+#nav-elo,#my-elo,.friend-row .friend-elo{color:var(--accent);font-weight:600}
+#nav-elo{font-size:12px}
+#my-elo{margin-left:8px}
+#account-box .elo-info{font-size:13px;color:var(--muted);margin:6px 0 16px}
+@media(max-width:520px){.profile-label{display:none}}

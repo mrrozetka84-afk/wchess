@@ -22,6 +22,7 @@ export async function persistence(Database,repository) {
   try {
     await service(source,repository(source))({action:'register',name,password},ctx);
     source.exec("INSERT INTO coin_rewards VALUES('initial','persist',100)");
+    source.exec("INSERT INTO ratings VALUES('persist',1128)");
     await importDatabase(client,source);
     await assert.rejects(importDatabase(client,source));
   } finally {source.close();}
@@ -39,6 +40,7 @@ export async function persistence(Database,repository) {
     server=await start();
     const restored=await run('state');
     assert.equal(restored.name,name);
+    assert.equal(restored.elo,1128);
     assert.equal(restored.game.code,game.code);
     assert.equal(restored.balance,bought.balance);
     assert.equal(restored.activeSkin,'flat');

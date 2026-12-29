@@ -21,7 +21,11 @@ export function openDatabase(Database, file = prepareStorage(Database)) {
       db.exec(readFileSync(new URL('./003.sql', import.meta.url), 'utf8'));
       version = 3;
     }
-    if (version !== 3) throw Error('Неподдерживаемая версия БД');
+    if (version === 3) {
+      db.exec(readFileSync(new URL('./004.sql', import.meta.url), 'utf8'));
+      version = 4;
+    }
+    if (version !== 4) throw Error('Неподдерживаемая версия БД');
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

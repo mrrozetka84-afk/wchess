@@ -1,0 +1,5 @@
+CREATE TABLE ratings (
+  name TEXT PRIMARY KEY NOT NULL REFERENCES users(name) ON DELETE CASCADE,
+  elo INTEGER NOT NULL CHECK(elo >= 0)
+);
+PRAGMA user_version=4;
