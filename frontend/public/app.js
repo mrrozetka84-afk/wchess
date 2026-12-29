@@ -214,6 +214,7 @@ function cancelBot(){
   if(worker){worker.terminate();worker=null;}
 }
 let training=false, lesson=null, report=null;
+let reviewMode=false,replaySkipping=false,replayTimer=null,replayToken=0,lossMenuDismissed=false;
 const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
 for(const id of knownModIds)ruPiece[id]=modPieceName(id,language);
 const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('ладью'),q:tr('ферзя')};
@@ -236,20 +237,59 @@ function reviewAt(n){
   return frame.analysis;
 }
 $('hint-toggle').onclick=()=>{
-  if(online||!training||!lesson)return;
+  if(online||reviewMode||replaySkipping||!training||!lesson)return;
   hintPosition=hintPosition===position?null:position;
   if(hintPosition){selected=-1;setPlanner(false)}
   refreshLesson();renderBoard();
 };
 $('retry-move').onclick=()=>{
-  if(!online&&training){hintPosition=null;goToMove(reviewPly()-1)}
+  if(!online&&!reviewMode&&!replaySkipping&&training){hintPosition=null;goToMove(reviewPly()-1)}
 };
-$('coach-next').onclick=()=>{if(!online&&training)goToMove(reviewPly()+2)};
-$('review-game').onclick=()=>{
+// Focus the review on decisive moves, not every routine developing move.
+function nextReviewMoment(from){
+  const next=[];
+  for(let n=playerPly();n<timeline.length;n+=2){
+    if(n<=from)continue;
+    const frame=timeline[n],before=timeline[n-1],badge=frame.grade;
+    if(['brilliant','great','mate','miss','blunder','mistake','inaccuracy','forced'].includes(badge)||
+      (badge==='best'&&(before.position.board[frame.lastMove?.to]||engine.check(frame.position))))return n;
+    next.push(n);
+  }
+  return next.at(-1)??-1;
+}
+function stopReviewPlayback(){
+  replayToken++;clearTimeout(replayTimer);replayTimer=null;replaySkipping=false;
+}
+function playToMoment(target){
+  if(online||!timeline[target]||target<=history.length)return;
+  stopReviewPlayback();
+  if(!motionAllowed()){goToMove(target);return}
+  replaySkipping=true;
+  const token=replayToken;
+  function step(){
+    if(token!==replayToken||game.hidden||online)return;
+    const n=history.length+1,done=n>=target;
+    if(done)replaySkipping=false;
+    goToMove(n,{internal:true,intermediate:!done});
+    if(!done)replayTimer=setTimeout(step,305);
+    else replayTimer=null;
+  }
+  step();
+}
+function beginReview(){
   if(online||!result||!timeline[playerPly()])return;
-  setMode(true);goToMove(playerPly());
-  $('coach').scrollIntoView({block:'nearest'});
-};
+  reviewMode=true;lossMenuDismissed=true;
+  $('loss-menu').hidden=true;
+  setMode(true);
+  const target=nextReviewMoment(0);
+  goToMove(0,{intermediate:true,internal:true});
+  if(target>0)playToMoment(target);
+}
+$('coach-next').onclick=()=>{if(!online&&training&&!replaySkipping)playToMoment(nextReviewMoment(history.length))};
+$('review-game').onclick=beginReview;
+$('loss-review').onclick=beginReview;
+$('loss-close').onclick=()=>{lossMenuDismissed=true;$('loss-menu').hidden=true};
+$('loss-rematch').onclick=()=>startGame(selectedBot,true);
 const akiSounds=['meow','meow~','meoow','meow meow','mew'];
 const akiLines=[...new Set([...akiSounds,...akiSounds.flatMap(a=>akiSounds.map(b=>a+' '+b))])];
 // Each phrase pool keeps its own shuffled order across rematches.
@@ -272,14 +312,14 @@ function nextLine(pool,previous){
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   currentThreats=[];
-  $('review-game').hidden=online||!result||!timeline[playerPly()];
+  $('review-game').hidden=online||reviewMode||!result||!timeline[playerPly()];
   if(online||!training){
     lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
     return;
   }
   if(hintPosition!==position)hintPosition=null;
-  lesson=!result&&position.turn===playerSide?analyse(position,legalMoves):null;
+  lesson=!reviewMode&&!result&&position.turn===playerSide?analyse(position,legalMoves):null;
   const n=reviewPly(), tip=lesson?.best?.m;
   report=reviewAt(n);
   if(report)timeline[n].grade=report.badge;
@@ -313,8 +353,8 @@ function refreshLesson(){
     for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
       $(id).hidden=!value;$(id).textContent=value;
     }
-    $('coach-next').hidden=!timeline[n+2];
-    $('retry-move').hidden=!!pendingPromotion;
+    $('coach-next').hidden=nextReviewMoment(history.length)<0;
+    $('retry-move').hidden=reviewMode||!!pendingPromotion;
   }
   if(show){
     const hint=coach.feedback(position,tip,lesson,selectedBot.elo,$('coach').lang,history);
@@ -338,9 +378,9 @@ function positionReading(){
   const points=Math.round(score/10)/10;
   const side=score>0?tr('белых'):tr('чёрных');
   const percent=mate?(score>0?99:1):50+47*Math.tanh(points/6);
-  const mateIn=Math.max(1,Math.ceil((100000-Math.abs(score))/2));
+  const mateIn=Math.max(1,1+Math.floor((100000-Math.abs(score))/2));
   const value=mate?'M'+mateIn:(points>0?'+':'')+points.toFixed(1);
-  const detail=mate?(mateIn===1?tr('Мат в один ход у '):language==='ru'?'Мат в два хода у ':'Mate in two for ')+side:points===0?tr('Равная позиция'):tr('Перевес ')+side+' · '+Math.abs(points).toFixed(1)+tr(' в пешках');
+  const detail=mate?(language==='ru'?'Мат в '+mateIn+' у ':'Mate in '+mateIn+' for ')+side:points===0?tr('Равная позиция'):tr('Перевес ')+side+' · '+Math.abs(points).toFixed(1)+tr(' в пешках');
   const reading={percent,value,detail};evalCache={fingerprint,reading};return reading;
 }
 function showEvaluation(){if(online){$('evaluation').hidden=true;return}
@@ -364,7 +404,7 @@ $('eval-switch').onclick=()=>{
   evalVisible[mode]=!evalVisible[mode];showEvaluation();
 };
 function setMode(on){
- if(online)return;
+ if(online||reviewMode&&!on)return;
  training=on;report=null;lesson=null;
  $('learn').setAttribute('aria-pressed',String(on));
  $('duel').setAttribute('aria-pressed',String(!on));
@@ -497,6 +537,7 @@ $('free-clear').onclick=()=>edit(Array(64).fill(null));
 $('free-start').onclick=()=>{brush='move';edit(engine.initial().board,null,engine.initial())};
 $('free-flip').onclick=()=>{flipped=!flipped;drawFree(true)};
 function showPage(page, push=true){
+  stopReviewPlayback();reviewMode=false;lossMenuDismissed=false;
   victory.clear();
   voices.select(null);
   if(push && location.protocol!=='file:' && location.pathname!==pages[page])
@@ -809,6 +850,7 @@ async function rewardWin(){
  }
 }
 function startGame(bot,keepColor=false){
+  stopReviewPlayback();reviewMode=false;lossMenuDismissed=false;
   victory.clear();
   window.scrollTo(0,0);
   if(!online)playerName.textContent=document.querySelector('.username').textContent;
@@ -1104,7 +1146,7 @@ function startClock(ms){
 }
 let premove=null,moveSending=false;
 function planning(){
-  return !clockActive&&!result&&position.turn!==playerSide&&(online||history.length===timeline.length-1);
+  return !reviewMode&&!replaySkipping&&!clockActive&&!result&&position.turn!==playerSide&&(online||history.length===timeline.length-1);
 }
 // The opponent can move a blocker or capture a piece on the target square.
 function futureMoves(from){
@@ -1189,7 +1231,7 @@ function resolvePlan(){
 }
 // A review is valid only on its own ply. After the bot moves, show live threats.
 function visibleCoachArrows(){
-  if(online||!training||pendingPromotion||premove||plannerOn)return [];
+  if(online||!training||replaySkipping||pendingPromotion||premove||plannerOn)return [];
   if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
   if(selected>=0||marks.size||hintPosition===position)return [];
   if(position.turn===playerSide)return currentThreats;
@@ -1233,7 +1275,7 @@ function renderBoard(){
     const i=playerSide==='w'?view:63-view,r=i>>3,c=i%8,p=position.board[i],button=document.createElement('button');
     button.type='button';button.className='square '+((r+c)%2?'dark':'light');
     if(lastMove&&(i===lastMove.from||i===lastMove.to||lastMove.castle&&(i===rookSquare(lastMove)||i===(lastMove.from+lastMove.to)/2)||lastMove.ep&&i===(lastMove.from&56)+lastMove.to%8))button.classList.add('last');
-    button.disabled=!!result||!!pendingPromotion;
+    button.disabled=reviewMode||replaySkipping||!!result||!!pendingPromotion;
     if(premove&&(i===premove.from||i===premove.to))button.classList.add('queued',i===premove.to?'queued-target':'queued-from');
     if(selected>=0)for(const m of choices){
       if(m.from!==selected)continue;
@@ -1269,9 +1311,11 @@ function renderStatus(){
   $('player-bar').classList.toggle('active',!result&&position.turn===playerSide);
   const check=engine.check(position), mine=position.turn===playerSide;
   const reason=!result&&mine&&!pendingPromotion?engine.claimable(position,keys):'';
-  $('claim').hidden=!reason;
+  $('claim').hidden=reviewMode||replaySkipping||!reason;
   $('claim').textContent=tr('Заявить ничью · ')+tr(reason);
   $('outcome').hidden=!result;
+  $('loss-menu').hidden=online||reviewMode||lossMenuDismissed||!result||result.kind==='draw'||result.winner===playerSide;
+  $('loss-review').disabled=!timeline[playerPly()];
   $('reward').textContent=result?.reward||'';
   let headline,detail;
   if(result){
@@ -1287,11 +1331,11 @@ function renderStatus(){
   $('game-status').textContent=headline;$('game-detail').textContent=detail;
   if(online&&!result&&position.turn!==playerSide){$('game-status').textContent=tr('Ход соперника');$('game-detail').textContent=check?tr('Шах сопернику'):''}
   if(planning()&&!check)$('game-detail').textContent=tr('Можно сделать предход');
-  $('resign').disabled=!!result||clockActive;
+  $('resign').disabled=reviewMode||replaySkipping||!!result||clockActive;
   if(clockActive){$('game-status').textContent=tr('До начала партии');$('game-detail').textContent=playerSide==='w'?tr('Ты играешь белыми'):tr('Ты играешь чёрными')}
 }
 $('claim').onclick=()=>{if(online){requestRoom('claim');return}
-  if(result||pendingPromotion||position.turn!==playerSide)return;
+  if(reviewMode||replaySkipping||result||pendingPromotion||position.turn!==playerSide)return;
   const reason=engine.claimable(position,keys);if(!reason)return;
   result={kind:'draw',reason};selected=-1;report=null;saveFrame();render();playEffects();
 };
@@ -1303,8 +1347,10 @@ function saveFrame(){
   timeline[history.length]={position,lastMove,result,grade:timeline[history.length]?.grade,san:history.at(-1),key:keys.at(-1),
     chatter:chatter.slice(),said:new Map(said),lastEvent,endingSeen};
 }
-function goToMove(n){
-  if(online||game.hidden||!timeline[n]||n===history.length)return;
+function goToMove(n,{internal=false,intermediate=false}={}){
+  if(online||game.hidden||!timeline[n])return;
+  if(!internal)stopReviewPlayback();
+  if(n===history.length){if(!intermediate)render();return}
   victory.clear();
   voices.stop();
   cancelBot();
@@ -1317,12 +1363,16 @@ function goToMove(n){
   keys=timeline.slice(0,n+1).map(x=>x.key);
   selected=-1;pendingPromotion=null;lesson=null;
   legalMoves=engine.legal(position);
-  $('board-fx').replaceChildren();displayTalk();render();
+  $('board-fx').replaceChildren();
+  if(intermediate){
+    report=lesson=null;currentThreats=[];$('coach').hidden=true;
+    renderBoard();renderStatus();renderHistory();renderPromotion();
+  }else{displayTalk();render()}
   if(Math.abs(oldPly-n)===1){
     const from=timeline[Math.min(oldPly,n)],to=timeline[Math.max(oldPly,n)];
     animateMove(boardEl,from.position,to.lastMove,chessPiece,viewIndex,n<oldPly);
   }
-  if(n===timeline.length-1&&!result&&position.turn!==playerSide)scheduleBot();
+  if(!reviewMode&&!replaySkipping&&n===timeline.length-1&&!result&&position.turn!==playerSide)scheduleBot();
 }
 const moveKeys={ArrowLeft:()=>history.length-1,ArrowRight:()=>history.length+1,Home:()=>0,End:()=>timeline.length-1};
 for(const [id,key] of Object.entries({'move-first':'Home','move-prev':'ArrowLeft','move-next':'ArrowRight','move-end':'End'}))
@@ -1390,7 +1440,9 @@ function renderHistory(){
     $('move-next').disabled=$('move-end').disabled=n===end;
     if(n<end){
       $('game-status').textContent=tr('Просмотр партии');
-      $('game-detail').textContent=position.turn===playerSide?tr('Другой ход заменит продолжение партии.'):tr('Сейчас ход бота. Перейди ещё на ход назад или вперёд.');
+      $('game-detail').textContent=replaySkipping?(language==='ru'?'Переход к важному моменту…':'Replaying to a key moment…'):
+        reviewMode?(language==='ru'?'Разбор завершённой партии':'Reviewing the completed game'):
+        position.turn===playerSide?tr('Другой ход заменит продолжение партии.'):tr('Сейчас ход бота. Перейди ещё на ход назад или вперёд.');
       $('resign').disabled=true;$('claim').hidden=true;
     }
   }
@@ -1444,7 +1496,7 @@ function renderPromotion(){
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
 function render(){refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
 function clickSquare(i){
-  if(moveSending||clockActive||plannerOn)return;
+  if(reviewMode||replaySkipping||moveSending||clockActive||plannerOn)return;
   if(planning()){planSquare(i);return}
   if(result||pendingPromotion||position.turn!==playerSide)return;
   if(i===selected){selected=-1;renderBoard();return;}
@@ -1458,7 +1510,7 @@ function clickSquare(i){
   selected=engine.color(position.board[i])===playerSide?i:-1;renderBoard();
 }
 function commit(m){
-  if(clockActive)return;
+  if(reviewMode||replaySkipping||clockActive)return;
   if(online){
     if(!moveSending&&!result&&position.turn===playerSide){
       moveSending=true;pendingPromotion=null;selected=-1;renderPromotion();renderBoard();
@@ -1492,7 +1544,7 @@ function commit(m){
   if(queued){commit(queued);return}
   playEffects(before,valid);if(!result&&position.turn!==playerSide)scheduleBot();
 }
-function scheduleBot(){if(online||clockActive)return;
+function scheduleBot(){if(online||reviewMode||replaySkipping||clockActive)return;
   if(result||game.hidden||position.turn===playerSide)return;
   cancelBot();const token=job, pos=position,elo=selectedBot.strength??selectedBot.elo,budget=elo===2400?2400:elo===3200?1800:elo===2000?1050:elo===1600?700:400;
   const finish=m=>{
@@ -1518,7 +1570,7 @@ function scheduleBot(){if(online||clockActive)return;
 $('choose-other').addEventListener('click',()=>showPage(online?'multiplayer':'singleplayer'));
 $('restart').addEventListener('click',()=>startGame(selectedBot,true));
 $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');return}
-  if(result)return;
+  if(reviewMode||replaySkipping||result)return;
   clearPlan();cancelBot();result={kind:'resign',winner:engine.opposite(playerSide)};selected=-1;pendingPromotion=null;saveFrame();render();playEffects();
 });
 

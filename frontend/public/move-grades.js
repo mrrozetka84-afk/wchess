@@ -24,13 +24,14 @@ export function classifyMove(score,best,count,{brilliant=false,second=Infinity,b
   if(score===100000)return 'mate';
   if(count===1)return 'forced';
   if(brilliant)return 'brilliant';
-  const loss=best-score;
+  const rawLoss=best-score;
+  const loss=score>=600&&best<99000?rawLoss/4:rawLoss;
   if(score<=-99000&&best>-99000)return 'blunder';
   // A missed win should be distinct from giving away an equal position.
-  if((best>=99000&&score>=-150&&score<99000)||(best>=180&&score>=-80&&score<80&&loss>=150))return 'miss';
+  if((best>=99000&&score>=-150&&score<99000)||(best>=180&&score>=-80&&score<150&&loss>=150))return 'miss';
   if(book&&loss<45&&score>=-90)return 'book';
   if(loss===0)return best-second>=150&&score>=-150?'great':'best';
-  if(tricky&&loss<45&&score>=-80)return 'tricky';
+  if(tricky&&score>=-80&&(loss<45||score>=600&&best<99000&&loss<110))return 'tricky';
   if(loss<19)return 'excellent';
   if(loss<45)return 'good';
   if(loss<110)return 'inaccuracy';
@@ -38,55 +39,124 @@ export function classifyMove(score,best,count,{brilliant=false,second=Infinity,b
   return 'blunder';
 }
 
-// Fast two-ply estimate from the mover's perspective. Extend exchanges
-// through one legal recapture. Do not equate every capture with a free piece.
-function evaluateMove(E,pos,m,annotation,best){
-  const next=E.make(pos,m), replies=E.legal(next);
-  if(!replies.length)return E.check(next)?100000:0;
-  if(E.insufficient(next)||next.half>=150)return 0;
-  const line=checkingMateLine(E,pos,m,next,replies);
-  if(line){
-    if(annotation)annotation.brilliant=line.brilliant;
-    return 99997;
-  }
-  let worst=Infinity,highest=-Infinity;
-  for(const reply of replies){
-    const after=E.make(next,reply);
-    const capture=reply.ep||next.board[reply.to];
-    let score=E.evaluate(after);
-    if(capture||E.check(after)){
-      const responses=E.legal(after);
-      if(!responses.length){
-        if(E.check(after))return -100000;
-        score=0;
-      }else if(E.insufficient(after)||after.half>=150)score=0;
-      else if(capture){
-        for(const back of responses){
-          if(back.to!==reply.to)continue;
-          const end=E.make(after,back);
-          score=Math.max(score,E.insufficient(end)?0:-E.evaluate(end));
-        }
+// Shared, bounded tactical search for the coach, move labels and player ratings.
+// Every completed iteration scores all legal root moves at the same depth.
+const rankings=new WeakMap(), MATE=100000;
+export function rankMoves(E,pos,legal=E.legal(pos)){
+  let cache=rankings.get(E);
+  if(!cache){cache=new Map();rankings.set(E,cache)}
+  const key=E.key(pos)+' '+pos.half+' '+(pos.mods?JSON.stringify(pos.mods):'');
+  if(cache.has(key))return cache.get(key);
+  if(!legal.length)return [];
+  const sparse=pos.board.filter(Boolean).length<=12;
+  const budget=sparse?7000:5000, stop={};
+  let nodes=0;
+  const capture=(p,m)=>m.ep?'p':p.board[m.to]?.toLowerCase();
+  const worth=p=>E.values[p]||0;
+  const priority=(p,m)=>10*worth(capture(p,m))- (capture(p,m)?worth(p.board[m.from]?.toLowerCase()):0)+(m.promo?800:0)+(m.castle?30:0);
+  function search(p,depth,q,alpha,beta,ply){
+    if(++nodes>budget)throw stop;
+    const moves=E.legal(p),check=E.check(p);
+    if(!moves.length)return {score:check?-MATE+ply-1:0,pv:[]};
+    if(E.insufficient(p)||p.half>=150)return {score:0,pv:[]};
+    let best=-Infinity,pv=[],choices=moves,lowest=Infinity;
+    if(depth<=0){
+      const standing=E.evaluate(p);
+      if(q<=0)return {score:standing,pv:[]};
+      if(!check){
+        best=standing;
+        if(best>=beta)return {score:best,pv};
+        alpha=Math.max(alpha,best);
+        choices=moves.filter(m=>capture(p,m)||m.promo);
       }
-    }else if(after.half>=150)score=0;
-    worst=Math.min(worst,score);highest=Math.max(highest,score);
-    // Only the played move needs an exact score once this line cannot beat best.
-    if(!annotation&&worst<=best)break;
+      // When checked, stand-pat is illegal: search every escape. Otherwise
+      // resolve captures/promotions (not just recaptures on one square).
+    }
+    choices.sort((a,b)=>priority(p,b)-priority(p,a));
+    for(const m of choices){
+      const child=search(E.make(p,m),Math.max(0,depth-1),depth>0?q:q-1,-beta,-alpha,ply+1);
+      const value=-child.score;
+      lowest=Math.min(lowest,value);
+      if(value>best){best=value;pv=[m,...child.pv]}
+      alpha=Math.max(alpha,value);
+      if(alpha>=beta)break;
+    }
+    return {score:best,pv,spread:best-lowest};
   }
-  if(annotation)annotation.tricky=replies.length>=2&&E.check(next)&&highest-worst>=200;
-  return worst;
+  // An inexpensive complete first iteration is always available, even if a
+  // crowded board exhausts the deeper node budget.
+  let ranked=legal.map(m=>{
+    const next=E.make(pos,m),replies=E.legal(next);
+    const draw=(!replies.length&&!E.check(next))||E.insufficient(next)||next.half>=150;
+    return {m,score:draw?0:!replies.length?MATE:-E.evaluate(next),draw};
+  }).sort((a,b)=>b.score-a.score);
+  for(const [depth,q] of [[1,2],[2,2],[3,2],...(sparse?[[4,2]]:[])]){
+    try{
+      const iteration=ranked.map(item=>{
+        const found=search(E.make(pos,item.m),depth-1,q,-Infinity,Infinity,1);
+        const [reply,continuation,follow]=found.pv;
+        return {...item,score:-found.score,reply,continuation,follow,pv:found.pv,depth,
+          tricky:E.check(E.make(pos,item.m))&&found.spread>=200};
+      }).sort((a,b)=>b.score-a.score);
+      ranked=iteration;
+    }catch(error){if(error!==stop)throw error;break}
+    if(ranked[0].score>=MATE-2&&depth>=3)break;
+  }
+  // Targeted proof of forcing checking lines through mate in three. A proof
+  // is accepted only when EVERY legal defence has a mating continuation.
+  let proofNodes=0;
+  function prove(p,attacker,left){
+    if(++proofNodes>900)return null;
+    const moves=E.legal(p),checked=E.check(p);
+    if(!moves.length)return checked&&p.turn!==attacker?[]:null;
+    if(!left||p.half>=150||E.insufficient(p))return null;
+    if(p.turn===attacker){
+      let shortest=null;
+      for(const m of moves){
+        const next=E.make(p,m);
+        if(!E.check(next))continue;
+        const line=prove(next,attacker,left-1);
+        if(line!==null&&(!shortest||line.length+1<shortest.length))shortest=[m,...line];
+        if(shortest?.length===1)break;
+      }
+      return shortest;
+    }
+    let longest=[];
+    for(const m of moves){
+      const line=prove(E.make(p,m),attacker,left-1);
+      if(line===null)return null;
+      if(line.length+1>longest.length)longest=[m,...line];
+    }
+    return longest;
+  }
+  for(const item of ranked){
+    const next=E.make(pos,item.m);
+    if(item.score>=MATE-2||!E.check(next))continue;
+    const pv=prove(next,pos.turn,4);
+    if(pv!==null&&MATE-pv.length>item.score){
+      const [reply,continuation,follow]=pv;
+      Object.assign(item,{score:MATE-pv.length,pv,reply,continuation,follow});
+    }
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  // Retain the proven checking sacrifice distinction (not a heuristic).
+  for(const item of ranked){
+    if(item.score!==MATE-2)continue;
+    const next=E.make(pos,item.m),line=checkingMateLine(E,pos,item.m,next,E.legal(next));
+    if(line)Object.assign(item,line,{pv:[line.reply,line.continuation]});
+  }
+  if(cache.size>=40)cache.delete(cache.keys().next().value);
+  cache.set(key,ranked);
+  return ranked;
 }
 
 export function assessMove(E,pos,legal,played,history){
-  const annotation={};
-  let best=-Infinity,second=-Infinity,actual;
-  for(const move of legal){
-    const current=move.from===played.from&&move.to===played.to&&move.promo===played.promo;
-    const value=evaluateMove(E,pos,move,current?annotation:null,best);
-    if(value>best){second=best;best=value}
-    else second=Math.max(second,value);
-    if(current)actual=value;
-  }
-  return {loss:best-actual,grade:classifyMove(actual,best,legal.length,{...annotation,second,book:isBookMove(history,E.notation(pos,played,legal))})};
+  const ranked=rankMoves(E,pos,legal),best=ranked[0];
+  const actual=ranked.find(({m})=>m.from===played.from&&m.to===played.to&&m.promo===played.promo);
+  if(!best||!actual)return {loss:0,grade:'good'};
+  return {loss:best.score-actual.score,grade:classifyMove(actual.score,best.score,legal.length,{
+    brilliant:actual.brilliant,tricky:actual.tricky,second:ranked[1]?.score,book:isBookMove(history,E.notation(pos,played,legal))
+  })};
 }
 
 const badges={

@@ -101,3 +101,25 @@ test('Known opening moves, great moves, misses and tricky checks in actual posit
   const board=['r.....r.','pk..ppb.','R......p','.pP.....','.B.QN.pP','.P......','..P.nNP.','...K.B.R'].join('').split('').map(x=>x==='.'?null:x);
   confirmGrade({...E.initial(),board,rights:'',full:26},'Rxa7+','tricky');
 });
+
+test('Qb1+ skewer wins the queen after every king move',()=>{
+  const pos=position({e8:'k',c5:'p',b2:'q',d3:'K',f5:'Q',g5:'P',g7:'R'});
+  pos.turn='b';
+  const {legal,move}=find(pos,'Qb1+'), coach=createCoach(E);
+  const review=coach.feedback(pos,move,coach.analyse(pos),1600,'ru',[]);
+  expect(assessMove(E,pos,legal,move,[]).grade).toBe('great');
+  expect(review.badge).toBe('great');
+  expect(review.text).toContain('Qxf5');
+  const next=E.make(pos,move);
+  for(const escape of E.legal(next))expect(!!find(E.make(next,escape),'Qxf5').move).toBe(true);
+});
+
+test('Forced checking mate in three is not missed by a shallow material score',()=>{
+  const pos=position({g8:'k',a7:'r',c7:'p',c6:'q',e6:'p',f6:'r',a5:'p',f5:'p',a4:'b',
+    a3:'K',g6:'N',g5:'N',h6:'P',f4:'P',h3:'P',a2:'P',b2:'P',a1:'R',e1:'R'});
+  const coach=createCoach(E),lesson=coach.analyse(pos);
+  expect(E.notation(pos,lesson.best.m)).toBe('h7+');
+  expect(lesson.best.score).toBe(99996);
+  const {legal,move}=find(pos,'Ne7+');
+  expect(assessMove(E,pos,legal,move,[]).grade).toBe('miss');
+});

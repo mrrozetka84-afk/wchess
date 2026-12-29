@@ -635,3 +635,11 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .friend-avatar{width:30px;height:30px;font-size:18px}
 .player-avatar.preset-avatar{display:grid;place-items:center;font-size:24px}
 @media(max-width:340px){#avatar-grid{gap:5px}}
+
+/* Defeat menu stays inside the board without changing responsive geometry. */
+.loss-menu{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:#080d16a6;border-radius:5px;padding:12px}
+.loss-card{position:relative;width:min(290px,100%);box-sizing:border-box;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:20px;box-shadow:0 12px 40px #0009;display:grid;gap:8px;text-align:center}
+.loss-card h2{color:#e8a4ab;font-size:clamp(20px,4vw,27px);margin:0}
+.loss-card p{color:var(--muted);font-size:13px;margin:0 0 5px}
+.loss-card .action{width:100%;justify-content:center;min-height:37px}
+.loss-close{position:absolute;right:5px;top:3px;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;padding:5px 8px;cursor:pointer}

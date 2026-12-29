@@ -69,6 +69,14 @@ try {
   assert.equal(await page.locator('#board .move-grade').count(),0);
   await page.locator('#move-end').click();
   await page.locator('#board .move-grade').waitFor();
+  // Defeat menu opens, and review preserves the original game history.
+  await page.locator('#resign').click();
+  await page.locator('#loss-menu').waitFor();
+  const original=await page.locator('#history button').count();
+  await page.locator('#loss-review').click();
+  await page.locator('#loss-menu').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#history button').count(),original);
+  assert(await page.locator('#board .square').first().isDisabled());
   await page.locator('#choose-other').click();
   for(const key of ['friends','shop','multiplayer','singleplayer']){
     await page.setViewportSize({width:320,height:568});

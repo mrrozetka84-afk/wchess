@@ -38,6 +38,15 @@
                   <div id="victory-wallet" hidden><span data-ru="Баланс">Balance</span><b id="victory-balance"></b></div>
                 </div>
               </div>
+              <div id="loss-menu" class="loss-menu" role="dialog" aria-labelledby="loss-title" hidden>
+                <div class="loss-card">
+                  <button type="button" class="loss-close" id="loss-close" title="Close" data-ru-title="Закрыть" aria-label="Close" data-ru-aria-label="Закрыть">×</button>
+                  <h2 id="loss-title" data-ru="Поражение">Defeat</h2>
+                  <p data-ru="Разбери ключевые ходы и попробуй снова.">Review your key moves and try again.</p>
+                  <button type="button" id="loss-review" class="action primary" data-ru="Анализ партии">Game analysis</button>
+                  <button type="button" id="loss-rematch" class="action" data-ru="Реванш">Rematch</button>
+                </div>
+              </div>
               <div class="promotion" id="promotion" role="dialog" aria-label="Pawn promotion" data-ru-aria-label="Превращение пешки" hidden></div>
             </div>
             </div>
@@ -49,7 +58,7 @@
 
           </div>
           <aside class="game-panel">
-            <div class="outcome" id="outcome" role="status" hidden><strong id="score"></strong><span id="verdict"></span><span id="reward"></span><button type="button" id="review-game" hidden><span data-ru="Разобрать партию с ботом">Review with bot</span></button></div>
+            <div class="outcome" id="outcome" role="status" hidden><strong id="score"></strong><span id="verdict"></span><span id="reward"></span><button type="button" id="review-game" hidden><span data-ru="Анализ партии">Game analysis</span></button></div>
             <div id="planner-tools">
               <button type="button" id="planner-toggle" aria-pressed="false" aria-controls="plan-layer"><span data-ru="Разметка">Planner</span></button>
               <button type="button" id="sound-toggle" aria-label="Game sounds" data-ru-aria-label="Звуки игры" aria-pressed="true">
@@ -82,7 +91,7 @@
                 </details>
                 <div class="coach-nav">
                   <button type="button" id="retry-move"><span data-ru="Попробовать снова">Try again</span></button>
-                  <button type="button" id="coach-next"><span data-ru="Мой следующий ход →">My next move →</span></button>
+                  <button type="button" id="coach-next"><span data-ru="Следующий важный ход →">Next key move →</span></button>
                 </div>
               </div>
               <div id="advice" hidden><strong id="speaker"></strong>
