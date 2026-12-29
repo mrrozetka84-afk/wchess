@@ -471,8 +471,9 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .move-grade{
   display:inline-grid;place-items:center;vertical-align:middle;pointer-events:none;
   width:17px;height:17px;margin-inline-start:5px;border-radius:50%;
-  color:#fff;box-shadow:0 0 0 1px #ffffff42;flex:none
+  color:#fff;box-shadow:0 0 0 1px #ffffff42;flex:none;container-type:size
 }
+.move-grade[data-symbol]::before{content:attr(data-symbol);font:800 12px/1 Arial,sans-serif;font-size:min(72cqi,20px);letter-spacing:-.07em;text-align:center;padding-inline-end:.06em}
 .move-grade .grade-icon{display:block;width:85%;height:85%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 :is(#board,#watch-board) .square>.move-grade{
   position:absolute;right:2%;top:2%;z-index:3;width:35%;height:35%;margin:0;

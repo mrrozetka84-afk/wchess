@@ -22,7 +22,7 @@ test('Both colors get legal lines and matching grades across bot levels',()=>{
     expect(basic.variation).toBe('');
     expect(expert.variation).toContain('Мой вариант');
     expect(expert.text.length+expert.alternative.length).toBeGreaterThan(basic.text.length+basic.alternative.length);
-    expect(coach.feedback(p,lesson.best.m,lesson,3200,'en').grade).toContain('My pick');
+    expect(coach.feedback(p,lesson.best.m,lesson,3200,'en').grade).toContain('Best');
     const copy={...p,board:[...p.board]};
     expect(coach.analyse(copy).pos).toBe(copy);
   }

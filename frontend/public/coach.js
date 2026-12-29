@@ -1,4 +1,5 @@
-import { checkingMateLine, classifyMove } from './move-grades.js';
+import { isBookMove } from './openings.js';
+import { checkingMateLine, classifyMove, gradeLabel } from './move-grades.js';
 // Scores are from the mover's point of view. Never substitute a bot's random
 // game move for its recommendation, even on the lowest difficulty.
 export function createCoach(E) {
@@ -38,7 +39,7 @@ export function createCoach(E) {
     if(E.insufficient(next)||next.half>=150) return {m,score:0,draw:true};
     const forced=checkingMateLine(E,pos,m,next,replies);
     if(forced)return {m,score:mate-3,...forced};
-    let score=Infinity,reply=null,continuation=null,follow=null;
+    let score=Infinity,highest=-Infinity,reply=null,continuation=null,follow=null;
     for(const r of replies) {
       const after=E.make(next,r);
       let value=E.evaluate(after), recapture=null,tactic=null;
@@ -61,10 +62,11 @@ export function createCoach(E) {
           if(gain>value){value=gain;recapture=back}
         }
       } else if(after.half>=150) value=0;
+      highest=Math.max(highest,value);
       if(value<score){score=value;reply=r;continuation=recapture;follow=tactic}
       if(score===-mate) break;
     }
-    return {m,score,reply,continuation,follow};
+    return {m,score,reply,continuation,follow,tricky:replies.length>=2&&E.check(next)&&highest-score>=200};
   }
 
   function analyse(pos,moves=E.legal(pos)) {
@@ -154,7 +156,7 @@ export function createCoach(E) {
     return arrows;
   }
 
-  function feedback(pos,move,lesson,elo,lang) {
+  function feedback(pos,move,lesson,elo,lang,history) {
     const actual=lesson.ranked.find(item=>same(item.m,move));
     if(!actual) return null;
     const {best}=lesson, loss=best.score-actual.score;
@@ -199,10 +201,11 @@ export function createCoach(E) {
       return paths.length?say('С '+to+' у фигуры есть пути на ','From '+to+' your piece can reach ')+paths.slice(0,3).join(', ')+'.':
         say('С '+to+' у фигуры пока нет свободного хода.','On '+to+' this piece has no free move yet.');
     };
-    const badge=classifyMove(actual.score,best.score,lesson.ranked.length,actual.brilliant);
-    const grade=badge==='brilliant'?say('Бриллиант','Brilliant'):badge==='forced'?say('Единственный ход','Only move'):actual.score===mate?say('Мат','Checkmate'):loss===0?say('Мой выбор','My pick'):
-      loss<45?say('Хороший ход','Good move'):loss<110?say('Неточность','Inaccuracy'):
-      loss<250?say('Ошибка','Mistake'):say('Зевок','Blunder');
+    const badge=classifyMove(actual.score,best.score,lesson.ranked.length,{
+      brilliant:actual.brilliant,tricky:actual.tricky,second:lesson.ranked[1]?.score,
+      book:isBookMove(history,E.notation(pos,move))
+    });
+    const grade=gradeLabel(badge,lang);
     const line=item=>{
       const moves=[E.notation(pos,item.m)];
       if(item.reply){
@@ -213,6 +216,10 @@ export function createCoach(E) {
       return moves.join('  ');
     };
     let text=describe(actual),alternative='',variation='';
+    if(badge==='book')text=say('Известный дебютный ход. ','A known opening move. ')+text;
+    if(badge==='great')text=say('Другие ходы заметно хуже. ','Other moves are significantly worse. ')+text;
+    if(badge==='tricky')text=say('Сопернику важно найти точный ответ. ','The opponent needs to find an accurate reply. ')+text;
+    if(badge==='miss')text=say('Ты упустил возможность получить выигрышную позицию. ','You missed a chance to reach a winning position. ')+text;
     const after=E.make(pos,move),r=actual.reply;
     if(actual.score===-mate)text=say('Я могу сразу поставить мат — ','I can mate immediately with ')+E.notation(after,r)+'.';
     else if(actual.follow&&loss>=45){
@@ -234,7 +241,7 @@ export function createCoach(E) {
     }
     if(elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
     if(elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
-    return {badge,grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
+    return {badge,grade:E.notation(pos,move)+' · '+grade,tone:loss<45||badge==='book'?'good':loss<110?'warn':'bad',
       text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
   }
   return {analyse,feedback,checkArrows};

@@ -6,7 +6,7 @@ const limit=25;
 export function recordMove(E,game,legal,played){
   if(game.variant)return;
   const pos=game.pos;
-  const {loss,grade}=assessMove(E,pos,legal,played);
+  const {loss,grade}=assessMove(E,pos,legal,played,game.moves);
   game.grades??=[];
   game.grades[game.moves?.length??0]=grade;
   if(legal.length<2)return;

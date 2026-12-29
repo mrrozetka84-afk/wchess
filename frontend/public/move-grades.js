@@ -1,3 +1,4 @@
+import { isBookMove } from './openings.js';
 // Wchess annotations. Only call a sacrifice brilliant if the offered
 // piece can actually be taken and every legal reply allows mate in one.
 export function checkingMateLine(E,pos,m,next,replies){
@@ -19,12 +20,18 @@ export function checkingMateLine(E,pos,m,next,replies){
   return {...sample,brilliant};
 }
 
-export function classifyMove(score,best,count,brilliant=false){
+export function classifyMove(score,best,count,{brilliant=false,second=Infinity,book=false,tricky=false}={}){
   if(score===100000)return 'mate';
   if(count===1)return 'forced';
   if(brilliant)return 'brilliant';
   const loss=best-score;
-  if(loss===0)return 'best';
+  if(score<=-99000&&best>-99000)return 'blunder';
+  // A missed win should be distinct from giving away an equal position.
+  if((best>=99000&&score>=-150&&score<99000)||(best>=180&&score>=-80&&score<80&&loss>=150))return 'miss';
+  if(book&&loss<45&&score>=-90)return 'book';
+  if(loss===0)return best-second>=150&&score>=-150?'great':'best';
+  if(tricky&&loss<45&&score>=-80)return 'tricky';
+  if(loss<19)return 'excellent';
   if(loss<45)return 'good';
   if(loss<110)return 'inaccuracy';
   if(loss<250)return 'mistake';
@@ -42,7 +49,7 @@ function evaluateMove(E,pos,m,annotation,best){
     if(annotation)annotation.brilliant=line.brilliant;
     return 99997;
   }
-  let worst=Infinity;
+  let worst=Infinity,highest=-Infinity;
   for(const reply of replies){
     const after=E.make(next,reply);
     const capture=reply.ep||next.board[reply.to];
@@ -61,51 +68,67 @@ function evaluateMove(E,pos,m,annotation,best){
         }
       }
     }else if(after.half>=150)score=0;
-    worst=Math.min(worst,score);
+    worst=Math.min(worst,score);highest=Math.max(highest,score);
     // Only the played move needs an exact score once this line cannot beat best.
     if(!annotation&&worst<=best)break;
   }
+  if(annotation)annotation.tricky=replies.length>=2&&E.check(next)&&highest-worst>=200;
   return worst;
 }
 
-export function assessMove(E,pos,legal,played){
+export function assessMove(E,pos,legal,played,history){
   const annotation={};
-  let best=-Infinity,actual;
+  let best=-Infinity,second=-Infinity,actual;
   for(const move of legal){
     const current=move.from===played.from&&move.to===played.to&&move.promo===played.promo;
     const value=evaluateMove(E,pos,move,current?annotation:null,best);
-    best=Math.max(best,value);
+    if(value>best){second=best;best=value}
+    else second=Math.max(second,value);
     if(current)actual=value;
   }
-  return {loss:best-actual,grade:classifyMove(actual,best,legal.length,annotation.brilliant)};
+  return {loss:best-actual,grade:classifyMove(actual,best,legal.length,{...annotation,second,book:isBookMove(history,E.notation(pos,played,legal))})};
 }
 
 const badges={
-  brilliant:['Бриллиант','Brilliant','#007e80','M3 9 7 4h10l4 5-9 11Z M3 9h18 M8 9l4-5 4 5-4 11Z'],
-  best:['Лучший ход','Best move','#397e42','M12 3l2.7 5.7 6.3.8-4.6 4.4 1.1 6.2-5.5-3-5.5 3 1.1-6.2L3 9.5l6.3-.8Z'],
-  good:['Хороший ход','Good move','#508154','M5 12l5 5 9-10'],
-  inaccuracy:['Неточность','Inaccuracy','#a87009','M6 5v8m0 5v.1 M11 8c0-5 8-5 8 0 0 3-4 3-4 6m0 4v.1'],
-  mistake:['Ошибка','Mistake','#c25216','M7 8c0-6 10-6 10 0 0 4-5 3-5 7m0 4v.1'],
-  blunder:['Зевок','Blunder','#be3047','M3 8c0-5 7-5 7 0 0 3-3.5 3-3.5 6m0 4v.1 M14 8c0-5 7-5 7 0 0 3-3.5 3-3.5 6m0 4v.1'],
-  forced:['Единственный ход','Only move','#526280','M5 5v8h14m-5-5 5 5-5 5'],
-  mate:['Мат','Checkmate','#6443ab','M4 17 2 7l6 5 4-8 4 8 6-5-2 10Zm1 3h14']
+  brilliant:['Бриллиант','Brilliant','#007e80','!!'],
+  great:['Сильный ход','Great','#3465a9','!'],
+  tricky:['Хитрый ход','Tricky','#7157a3','!?'],
+  best:['Лучший ход','Best','#397e42','★'],
+  excellent:['Отличный ход','Excellent','#417b58',null,'M8 11V5l3-3 2 1v6h6l2 2-2 9H8z M3 11h5v9H3z'],
+  good:['Хороший ход','Good','#527554','✓'],
+  book:['Дебютный ход','Book','#795f45',null,'M12 5Q8 2 3 4v15q5-2 9 1 4-3 9-1V4q-5-2-9 1zm0 0v15'],
+  inaccuracy:['Неточность','Inaccuracy','#a87009','?!'],
+  mistake:['Ошибка','Mistake','#c25216','?'],
+  miss:['Упущенная возможность','Miss','#986044','×'],
+  blunder:['Зевок','Blunder','#be3047','??'],
+  forced:['Единственный ход','Only move','#526280','→'],
+  mate:['Мат','Checkmate','#6443ab',null,'M4 17 2 7l6 5 4-8 4 8 6-5-2 10Zm1 3h14']
 };
+
+export function gradeLabel(grade,lang){
+  return Object.hasOwn(badges,grade)?badges[grade][lang==='ru'?0:1]:'';
+}
 
 export function attachGrade(el,grade,lang){
   if(!Object.hasOwn(badges,grade))return;
-  const [ru,en,color,d]=badges[grade],label=lang==='ru'?ru:en;
+  const [,,color,symbol,d]=badges[grade],label=gradeLabel(grade,lang);
   const badge=document.createElement('span');
   badge.className='move-grade grade-'+grade;
   badge.style.backgroundColor=color;
   badge.setAttribute('aria-hidden','true');
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('class','grade-icon');
-  svg.setAttribute('viewBox','0 0 24 24');
-  const path=document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('d',d);
-  path.setAttribute('stroke-width',grade==='brilliant'?'1.7':grade==='good'?'3.5':'2.5');
-  if(grade==='best')path.setAttribute('fill','currentColor');
-  svg.append(path);badge.append(svg);el.append(badge);
+  if(symbol){
+    // CSS generated glyphs keep the SAN itself intact for copy/replay.
+    badge.dataset.symbol=symbol;
+  }else{
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','grade-icon');
+    svg.setAttribute('viewBox','0 0 24 24');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',d);
+    path.setAttribute('stroke-width','2.3');
+    svg.append(path);badge.append(svg);
+  }
+  el.append(badge);
   el.title=label;
   el.setAttribute('aria-label',(el.getAttribute('aria-label')||el.textContent)+' · '+label);
 }
