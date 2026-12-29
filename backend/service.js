@@ -57,6 +57,17 @@ export function service(db, repo, days=30) {
    return {...summarize(rows,name,rating(name)),...rewards};
  }
  const profile=name=>one('SELECT * FROM player_profiles WHERE name=?',name);
+ // Publish only equipped skin IDs. Never trust a skin supplied with a move.
+ function boardSkins(w,b){
+   const pair={w:defaultSkin,b:defaultSkin};
+   const rows=statement(`SELECT s.owner,s.skin FROM skin_selection s
+     JOIN skin_purchases p ON p.owner=s.owner AND p.skin=s.skin
+     WHERE s.owner IN (?,?)`).all(w,b??'');
+   for(const {owner,skin} of rows){
+     if(skins.some(s=>s.id===skin))pair[owner===w?'w':'b']=skin;
+   }
+   return pair;
+ }
  function wallet(owner){
   const earned=one('SELECT COALESCE(SUM(amount),0) AS total FROM coin_rewards WHERE owner=?',owner).total;
   const spent=one('SELECT COALESCE(SUM(amount),0) AS total FROM skin_purchases WHERE owner=?',owner).total;
@@ -121,14 +132,16 @@ export function service(db, repo, days=30) {
       if(!game?.b||![game.w,game.b].includes(peer)||game.w===name||game.b===name||
         (d.match&&game.code!==d.match)||(game.result&&!subscribed))return {watch:null};
       const {w,b,pos,last,code,moves,result,variant}=game;
+      const equipped=boardSkins(w,b);
       if(!result){
         viewers.delete(key);
-        viewers.set(key,{code,lo,hi,until:now+120000});
+        viewers.set(key,{code,lo,hi,equipped,until:now+120000});
       }
       const offset=d.match===code&&Number.isSafeInteger(d.since)&&d.since>=0&&d.since<=moves.length?d.since:0;
-      if(!result&&offset===moves.length&&d.match===code&&d.since===offset)
+      if(!result&&offset===moves.length&&d.match===code&&d.since===offset&&
+        previous?.equipped?.w===equipped.w&&previous.equipped.b===equipped.b)
         return {watch:{code,unchanged:true}};
-      return {watch:{w,b,pos,last,code,ply:moves.length,result,offset,
+      return {watch:{w,b,skins:equipped,pos,last,code,ply:moves.length,result,offset,
         moves:moves.slice(offset),grades:game.grades?.slice(offset),variant:offset?undefined:variant}};
     }
     if(a==='challenge'){
@@ -343,7 +356,7 @@ export function service(db, repo, days=30) {
      save(g);
      }}
      if(g&&g.result&&!g.b)g=null;
-     if(g){g.claim=E.claimable(g.pos,g.keys);g.avatars={w:profile(g.w)?.avatar??0,b:g.b?profile(g.b)?.avatar??0:0};delete g.keys;delete g.performance;}
+     if(g){g.skins=boardSkins(g.w,g.b);g.claim=E.claimable(g.pos,g.keys);g.avatars={w:profile(g.w)?.avatar??0,b:g.b?profile(g.b)?.avatar??0:0};delete g.keys;delete g.performance;}
      const searching=!!one('SELECT 1 FROM matchmaking WHERE name=? AND expires>?',name,Date.now());
      return ({searching,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
 

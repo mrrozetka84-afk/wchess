@@ -65,20 +65,21 @@ export function createSpectator(E,$,piece,opening,lang){
     $('watch-prev').disabled=!line.frames[n-1];
     $('watch-next').disabled=!line.frames[n+1];
     $('watch-opening').textContent=pos.mods?say('Свои правила','Custom rules'):opening(line.moves.slice(0,n));
+    const renderPiece=(type,side)=>piece(type,side,v.skins?.[side]??'classic');
     if(n!==drawn||lastCode!==v.code){
       board.replaceChildren(...Array.from({length:64},(_,j)=>{
         const i=view(j),p=pos.board[i],cell=document.createElement('div');
         cell.className='square '+((i%8+(i>>3))%2?'dark':'light');
         if(last&&(i===last.from||i===last.to))cell.classList.add('last');
         if(p){
-          cell.append(piece(p.toLowerCase(),E.color(p)));
+          cell.append(renderPiece(p.toLowerCase(),E.color(p)));
           if(check&&p.toLowerCase()==='k'&&E.color(p)===pos.turn)cell.classList.add('checked');
         }
         if(p&&last?.to===i)attachGrade(cell,line.frames[n].grade,lang);
         return cell;
       }));
       if(lastCode===v.code&&drawn>=0&&Math.abs(n-drawn)===1)
-        animateMove(board,line.frames[Math.min(n,drawn)].pos,line.frames[Math.max(n,drawn)].last,piece,view,n<drawn);
+        animateMove(board,line.frames[Math.min(n,drawn)].pos,line.frames[Math.max(n,drawn)].last,renderPiece,view,n<drawn);
       drawn=n;lastCode=v.code;
     }
     board.setAttribute('aria-label',$('watch-status').textContent+(n?' · '+line.moves[n-1]:''));
@@ -107,6 +108,7 @@ export function createSpectator(E,$,piece,opening,lang){
   function receive(v,peer){
     if(v.unchanged)return;
     if(line.game?.code!==v.code){reset();flipped=v.b===peer}
+    if(line.game?.skins?.w!==v.skins?.w||line.game?.skins?.b!==v.skins?.b)drawn=-1;
     if(!line.update(v)){reset();return}
     $('watch-view').hidden=false;
     $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;

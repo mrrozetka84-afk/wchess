@@ -8,6 +8,9 @@
 </section>
 <div id="online-error" role="status" hidden></div>
 <section id="lobby" hidden><h1 class="section-heading"><span id="lobby-title"></span></h1>
+<label id="skin-preference" hidden><input id="show-skins" type="checkbox" checked />
+  <span data-ru="Показывать скины фигур">Show piece skins</span>
+</label>
 <form id="auth-box" hidden><label><span data-ru="Ник">Username</span><input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label><span data-ru="Пароль">Password</span><input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="At least 10 characters" data-ru-placeholder="Минимум 10 символов"></label>
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong> <strong id="my-elo"></strong></p>

@@ -643,3 +643,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .loss-card p{color:var(--muted);font-size:13px;margin:0 0 5px}
 .loss-card .action{width:100%;justify-content:center;min-height:37px}
 .loss-close{position:absolute;right:5px;top:3px;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;padding:5px 8px;cursor:pointer}
+
+#skin-preference{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px 16px;margin:12px 0;background:var(--panel);border:1px solid var(--rule);border-radius:9px;cursor:pointer;font-weight:550}
+#skin-preference input{width:19px;height:19px;min-width:19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+#skin-preference[hidden]{display:none}

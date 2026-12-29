@@ -113,6 +113,10 @@ try {
   await page.locator('#logout-room').waitFor();
   assert(await page.locator('#room-options').isHidden());
   await page.locator('#player-stats').waitFor();
+  const skinToggle=page.locator('#show-skins');
+  assert(await skinToggle.isChecked());
+  await skinToggle.uncheck();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('wchess.showSkins')),'off');
   await page.locator('#avatar-menu summary').click();
   assert.equal(await page.locator('#avatar-grid button').count(),31);
   await page.locator('#avatar-grid button').nth(14).click();
@@ -134,10 +138,23 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   // A real-time finished room should show the confirmed reward only once.
   await nav('multiplayer');
-  game={code:'WINTEST',w:'Tester',b:'Opponent',moves:[],pos:ChessEngine().initial(),startsAt:Date.now()-4000};
+  game={code:'WINTEST',skins:{w:'cats',b:'diamond'},w:'Tester',b:'Opponent',moves:[],pos:ChessEngine().initial(),startsAt:Date.now()-4000};
   await page.locator('#resume-room').waitFor();
   await page.locator('#resume-room').click();
   await page.locator('#board').waitFor();
+  const firstPiece=side=>page.locator('#board .piece[data-side="'+side+'"]').first().getAttribute('src');
+  const classicWhite=await firstPiece('w'),classicBlack=await firstPiece('b');
+  await page.locator('#choose-other').click();
+  await page.locator('.profile[data-page="profile"]').click();
+  await skinToggle.check();
+  await nav('multiplayer');
+  await page.locator('#resume-room').click();
+  await page.locator('#board').waitFor();
+  assert.notEqual(await firstPiece('w'),classicWhite);
+  assert.notEqual(await firstPiece('b'),classicBlack);
+  game={...game,skins:{w:'classic',b:'diamond'}};
+  await page.waitForFunction(src=>document.querySelector('#board .piece[data-side="w"]')?.getAttribute('src')===src,classicWhite);
+  assert.notEqual(await firstPiece('b'),classicBlack);
   await page.emulateMedia({reducedMotion:'no-preference'});
   balance=10;game={...game,result:{kind:'resign',winner:'w',rewardAmount:10}};
   const victory=page.locator('#victory-fx');
