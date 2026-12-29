@@ -34,7 +34,7 @@ export function watchTimeline(E) {
     get moves(){return moves},get frames(){return frames}};
 }
 
-export function createSpectator(E,$,piece,opening,lang){
+export function createSpectator(E,$,piece,opening,lang,effects=null){
   const ru=lang==='ru', say=(a,b)=>ru?a:b;
   const line=watchTimeline(E),board=$('watch-board'),list=$('watch-history');
   let flipped=false,drawn=-1,lastCode='',buttons=[];
@@ -44,6 +44,7 @@ export function createSpectator(E,$,piece,opening,lang){
     return describeSquare(E,frame?.pos,i,lang,frame?.last?.to===i?{san:line.moves[n-1],grade:frame.grade}:null);
   }});
   function reset(){
+    if(line.game)effects?.clear();
     line.reset();drawn=-1;lastCode='';buttons=[];
     board.replaceChildren();list.replaceChildren();$('watch-view').hidden=true;
   }
@@ -100,19 +101,24 @@ export function createSpectator(E,$,piece,opening,lang){
       if(y<0||y+b.offsetHeight>list.clientHeight)list.scrollTop=b.offsetTop-list.clientHeight/2;
     }
   }
-  function jump(n){line.seek(n);draw()}
+  function jump(n){effects?.clear();line.seek(n);draw()}
   $('watch-prev').onclick=()=>jump(line.cursor-1);
   $('watch-next').onclick=()=>jump(line.cursor+1);
   $('watch-live').onclick=()=>jump(line.game.ply);
-  $('watch-flip').onclick=()=>{flipped=!flipped;drawn=-1;draw()};
+  $('watch-flip').onclick=()=>{effects?.clear();flipped=!flipped;drawn=-1;draw()};
   function receive(v,peer){
     if(v.unchanged)return;
+    const live=line.game?.code===v.code&&!line.game.result&&line.cursor===line.game.ply;
     if(line.game?.code!==v.code){reset();flipped=v.b===peer}
     if(line.game?.skins?.w!==v.skins?.w||line.game?.skins?.b!==v.skins?.b)drawn=-1;
     if(!line.update(v)){reset();return}
     $('watch-view').hidden=false;
     $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;
     draw();
+    if(live&&line.cursor===v.ply&&v.result?.kind==='mate'&&v.result.finisher){
+      const victim=v.pos.board.indexOf(v.result.winner==='w'?'k':'K');
+      if(victim>=0)effects?.play(board,v.result.finisher,view(victim));
+    }
   }
   return {reset,receive,get finished(){return !!line.game?.result},
     get request(){return {match:line.game?.code,since:line.game?.ply}}};

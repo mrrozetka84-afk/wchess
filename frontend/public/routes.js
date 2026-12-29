@@ -7,7 +7,7 @@ export const groups = {
   account: ['inbox','changeNick','setAvatar'],
   games: ['state', 'create', 'join', 'move', 'resign', 'claim', 'cancel', 'findMatch', 'matchStatus', 'cancelSearch', 'setRules'],
   social: ['friends', 'invite', 'befriend', 'unlink', 'challenge', 'decline', 'duel', 'watch'],
-  wallet: ['botWin','buySkin','equipSkin']
+  wallet: ['botWin','buySkin','equipSkin','buyFinisher','equipFinisher']
 };
 export const routes = new Map(Object.entries(groups).flatMap(([group, actions]) =>
   actions.map(action => ['/api/' + group + '/' + action, action])

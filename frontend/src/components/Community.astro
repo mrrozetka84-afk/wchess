@@ -1,8 +1,17 @@
 <section id="shop" hidden>
   <div class="shop-head"><h1 class="section-heading"><span data-ru="Магазин">Shop</span></h1><span class="wallet"><span data-balance>…</span> Wcoin</span></div>
-  <h2><span data-ru="Скины фигур">Piece skins</span></h2>
+  <div class="shop-tabs" role="group" aria-label="Shop" data-ru-aria-label="Магазин">
+    <button id="skins-tab" type="button" aria-pressed="true" aria-controls="skin-list"><span data-ru="Скины фигур">Piece skins</span></button>
+    <button id="finishers-tab" type="button" aria-pressed="false" aria-controls="finishers-list">Finishers</button>
+  </div>
+  <div id="finishers-list" hidden></div>
+  <dialog id="finisher-dialog" aria-labelledby="finisher-title">
+    <header><strong id="finisher-title"></strong><button id="finisher-close" type="button" aria-label="Close" data-ru-aria-label="Закрыть">×</button></header>
+    <div id="finisher-stage"></div>
+    <button class="action" id="finisher-replay" type="button"><span data-ru="Повторить">Replay</span></button>
+  </dialog>
   <div id="skin-list"></div>
-  <p><span data-ru="За каждую победу ты получаешь 10 Wcoin. Купленные скины остаются у тебя.">Earn 10 Wcoin for each win. Purchased skins are yours to keep.</span></p>
+  <p><span data-ru="За каждую победу ты получаешь 10 Wcoin. Покупки остаются у тебя.">Earn 10 Wcoin for each win. Purchases are yours to keep.</span></p>
   <p id="skin-message" role="status" aria-live="polite"></p>
   <small id="wallet-info"></small>
 </section>
@@ -10,6 +19,9 @@
 <section id="lobby" hidden><h1 class="section-heading"><span id="lobby-title"></span></h1>
 <label id="skin-preference" hidden><input id="show-skins" type="checkbox" checked />
   <span data-ru="Показывать скины фигур">Show piece skins</span>
+</label>
+<label id="fx-preference" hidden><input type="checkbox" id="show-finishers" checked />
+  <span data-ru="Показывать добивания при мате">Show checkmate finishers</span>
 </label>
 <form id="auth-box" hidden><label><span data-ru="Ник">Username</span><input required id="nick" autocomplete="username" minlength="3" maxlength="24"></label><label><span data-ru="Пароль">Password</span><input required type="password" id="pass" autocomplete="current-password" minlength="10" maxlength="128" placeholder="At least 10 characters" data-ru-placeholder="Минимум 10 символов"></label>
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>

@@ -647,3 +647,28 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #skin-preference{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px 16px;margin:12px 0;background:var(--panel);border:1px solid var(--rule);border-radius:9px;cursor:pointer;font-weight:550}
 #skin-preference input{width:19px;height:19px;min-width:19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
 #skin-preference[hidden]{display:none}
+
+.shop-tabs{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:8px;margin:20px 0 14px}
+.shop-tabs button{flex:1;background:transparent;color:var(--muted);padding:11px 6px;border-radius:6px;font-weight:600}
+.shop-tabs [aria-pressed=true]{background:var(--raised);color:var(--ink)}
+#finishers-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,222px),1fr));gap:14px}
+#finishers-list .skin-card{display:flex;flex-direction:column;gap:12px;padding:12px}
+#finishers-list h3{margin:0;font-size:16px}
+#finishers-list footer{margin:auto 0 0;gap:6px;flex-wrap:wrap}
+#finishers-list .action{min-height:36px;font-size:13px;padding:8px 11px}
+.fx-preview{display:block;position:relative;background:#101624;overflow:hidden;border-radius:6px;width:100%;padding:0;aspect-ratio:1.55}
+.fx-preview canvas{position:absolute;width:100%;left:0;top:50%;transform:translateY(-50%)}
+.fx-preview span{position:absolute;right:8px;bottom:8px;padding:6px 9px;border-radius:5px;font-weight:600;color:white;background:#0b1223db;font-size:12px}
+.fx-preview:hover span{background:#365477}
+#finisher-dialog{width:min(500px,92vw,calc(100dvh - 135px));border-radius:14px;background:var(--panel);border:1px solid var(--rule);padding:14px;color:var(--ink);margin:auto}
+#finisher-dialog::backdrop{background:#050910ba}
+#finisher-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#finisher-close{padding:0 10px;font-size:25px;background:transparent;color:var(--ink)}
+#finisher-replay{width:100%;justify-content:center;margin-top:12px}
+#finisher-stage{position:relative;overflow:hidden;aspect-ratio:1;border-radius:6px;background:conic-gradient(#6683a9 25%,#b5c3d6 0 50%,#6683a9 0 75%,#b5c3d6 0) 0 0/25% 25%}
+#watch-board{position:relative}
+.finisher-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:12;border-radius:5px}
+.finishing .fx-victim .piece,.finishing #board-fx,.finishing .move-grade,.finishing #coach-layer{visibility:hidden}
+#fx-preference{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px 16px;margin:12px 0;background:var(--panel);border:1px solid var(--rule);border-radius:9px;cursor:pointer;font-weight:550}
+#fx-preference input{width:19px;height:19px;min-width:19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+#fx-preference[hidden],#finishers-list[hidden],#skin-list[hidden]{display:none}

@@ -19,7 +19,7 @@ export function renameAccount(db,oldName,newName,profile,paid,now){
     run('INSERT INTO '+table+'(name,'+fields+') SELECT ?,'+fields+' FROM '+table+' WHERE name=?',newName,oldName);
     run('DELETE FROM '+table+' WHERE name=?',oldName);
   }
-  for(const [table,fields] of [['skin_purchases','skin,amount,purchased_at'],['skin_selection','skin']]){
+  for(const [table,fields] of [['skin_purchases','skin,amount,purchased_at'],['skin_selection','skin'],['finisher_selection','finisher']]){
     run('INSERT INTO '+table+'(owner,'+fields+') SELECT ?,'+fields+' FROM '+table+' WHERE owner=?',newName,oldName);
     run('DELETE FROM '+table+' WHERE owner=?',oldName);
   }

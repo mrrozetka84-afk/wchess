@@ -1,3 +1,4 @@
+import { finishers,finisherById } from '../frontend/public/finishers.js';
 import { renameAccount, renameTerms, normalizeName } from './profile.js';
 import { validAvatar } from '../frontend/public/avatars.js';
 import { summarize } from './stats.js';
@@ -74,8 +75,12 @@ export function service(db, repo, days=30) {
   const purchased=statement('SELECT skin FROM skin_purchases WHERE owner=?').all(owner).map(r=>r.skin);
   const ownedSkins=skins.filter(s=>s.price===0 || purchased.includes(s.id)).map(s=>s.id);
   const selection=one('SELECT skin FROM skin_selection WHERE owner=?',owner)?.skin;
+  // Share the purchase ledger so skins and finishers debit the same balance.
+  const ownedFinishers=finishers.filter(f=>purchased.includes('fx:'+f.id)).map(f=>f.id);
+  const equipped=one('SELECT finisher FROM finisher_selection WHERE owner=?',owner)?.finisher;
+  const activeFinisher=ownedFinishers.includes(equipped)?equipped:null;
   const meta=profile(owner);
-  return {avatar:meta?.avatar??0,...renameTerms(meta),elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent-(meta?.rename_spent??0),ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
+  return {ownedFinishers,activeFinisher,avatar:meta?.avatar??0,...renameTerms(meta),elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent-(meta?.rename_spent??0),ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
  }
  // Local bot games supply a move list, never a coin amount.
  function botReward(owner,d){
@@ -179,6 +184,10 @@ export function service(db, repo, days=30) {
    g.variant=config;g.rulesVersion=random(16);g.pos=pos;g.keys=[E.key(pos)];
  }
  function save(g){
+  if(g.b&&g.result?.kind==='mate'&&g.result.winner){
+    const fx=wallet(g[g.result.winner]).activeFinisher;
+    if(fx)g.result.finisher=fx;
+  }
   if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
   if(g.b && !g.variant && g.result?.winner) g.result.rewardAmount = WIN_COINS;
   // Inside the same transaction as the result. A finished room rejects further
@@ -265,6 +274,24 @@ export function service(db, repo, days=30) {
          run('INSERT INTO player_profiles(name,avatar) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET avatar=excluded.avatar',name,d.avatar);
        }
        return {name,guest:visitor,...wallet(name),stats:profileStats(name)};
+     });
+   }
+   if(a==='buyFinisher'||a==='equipFinisher'){
+     const owner=name||visitor,fx=finisherById(d.finisher);
+     const clear=a==='equipFinisher'&&d.finisher===null;
+     if(!fx&&!clear)fail('Добивание не найдено',404);
+     return transaction(db,()=>{
+       if(clear)run('DELETE FROM finisher_selection WHERE owner=?',owner);
+       else{
+         const w=wallet(owner);
+         if(!w.ownedFinishers.includes(fx.id)){
+           if(a!=='buyFinisher')fail('Сначала купи добивание',403);
+           if(w.balance<fx.price)fail('Недостаточно Wcoin',409);
+           run('INSERT INTO skin_purchases(owner,skin,amount,purchased_at) VALUES(?,?,?,?)',owner,'fx:'+fx.id,fx.price,Date.now());
+         }
+         run('INSERT INTO finisher_selection(owner,finisher) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET finisher=excluded.finisher',owner,fx.id);
+       }
+       return {name,guest:visitor,...wallet(owner)};
      });
    }
    if(a==='buySkin'||a==='equipSkin') {
