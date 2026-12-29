@@ -65,16 +65,16 @@ test('Finishers share the wallet but not the skin slot, and only the winner sets
     const handle=service(db,repository(db));
     const call=(user,action,extra={})=>handle({action,...extra},{cookies:{wc:user,wg:'guest'+user}});
     await call('bravo','buySkin',{skin:'paper'});
-    await expect(call('bravo','equipFinisher',{finisher:'paw'})).rejects.toThrow();
-    await expect(call('bravo','buyFinisher',{finisher:'bones',price:1})).rejects.toThrow();
+    await expect(call('bravo','equipFinisher',{finisher:'bones'})).rejects.toThrow();
+    await expect(call('bravo','buyFinisher',{finisher:'soul',price:1})).rejects.toThrow();
     for(let i=0;i<2;i++){
-      const wallet=await call('bravo','buyFinisher',{finisher:'paw'});
+      const wallet=await call('bravo','buyFinisher',{finisher:'bones'});
       expect(wallet.balance).toBe(15);
       expect(wallet.activeSkin).toBe('paper');
-      expect(wallet.activeFinisher).toBe('paw');
+      expect(wallet.activeFinisher).toBe('bones');
     }
     expect((await call('bravo','equipFinisher',{finisher:null})).activeFinisher).toBe(null);
-    await call('bravo','equipFinisher',{finisher:'paw'});
+    await call('bravo','equipFinisher',{finisher:'bones'});
     const code=(await call('alpha','create')).game.code;
     await call('bravo','join',{code});
     run("UPDATE rooms SET data=json_set(data,'$.startsAt',0) WHERE code=?",code);
@@ -84,6 +84,6 @@ test('Finishers share the wallet but not the skin slot, and only the winner sets
     }
     const final=(await call('alpha','state')).game.result;
     expect(final.kind).toBe('mate');
-    expect(final.finisher).toBe('paw');
+    expect(final.finisher).toBe('bones');
   }finally{db.close()}
 });
