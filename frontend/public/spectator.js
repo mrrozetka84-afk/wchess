@@ -1,4 +1,5 @@
 import { attachGrade } from './move-grades.js';
+import { createBoardInspector, describeSquare } from './board-inspector.js';
 import { variantPosition } from './variants.js';
 import { animateMove } from './motion.js';
 
@@ -38,6 +39,10 @@ export function createSpectator(E,$,piece,opening,lang){
   const line=watchTimeline(E),board=$('watch-board'),list=$('watch-history');
   let flipped=false,drawn=-1,lastCode='',buttons=[];
   const view=i=>flipped?63-i:i;
+  createBoardInspector(board,{describe:j=>{
+    const i=view(j),n=line.cursor,frame=line.frames[n];
+    return describeSquare(E,frame?.pos,i,lang,frame?.last?.to===i?{san:line.moves[n-1],grade:frame.grade}:null);
+  }});
   function reset(){
     line.reset();drawn=-1;lastCode='';buttons=[];
     board.replaceChildren();list.replaceChildren();$('watch-view').hidden=true;

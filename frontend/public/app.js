@@ -2,6 +2,7 @@ import { avatars, validAvatar, paintAvatar } from './avatars.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
 import { attachGrade, assessMove } from './move-grades.js';
+import { createBoardInspector, describeSquare } from './board-inspector.js';
 import { createVoices } from './voices.js';
 import { createCoach } from './coach.js';
 import { createSpectator } from './spectator.js';
@@ -22,6 +23,10 @@ const navButtons=document.querySelectorAll('[data-page]');
 const panel=document.querySelector('.page');
 const title=$('page-title'), single=$('singleplayer'), game=$('game'), boardEl=$('board');
 const victory=createVictory($);
+// Keep the native image/element context menu off chessboards, not the rest of the site.
+document.addEventListener('contextmenu',e=>{
+  if(e.target.closest?.('.board,.board-frame'))e.preventDefault();
+});
 function squareFace(palette,rows){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=rows.length;
  const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -1145,8 +1150,20 @@ function cancelPlan(){
   clearPlan();renderBoard();
 }
 $('premove-cancel').onclick=cancelPlan;
-boardEl.addEventListener('contextmenu',e=>{
-  if(planning()){e.preventDefault();cancelPlan()}
+createBoardInspector(boardEl,{
+  host:boardEl.closest('.board-frame'),
+  describe:view=>{
+    const i=viewIndex(view),n=history.length;
+    return describeSquare(engine,position,i,language,lastMove?.to===i?{
+      san:history.at(-1),grade:gradeAt(n),
+      comment:!online&&training?timeline[n]?.analysis?.text:''
+    }:null);
+  },
+  intercept:()=>{
+    if(!position||game.hidden||plannerOn||clockActive||pendingPromotion)return true;
+    if(planning()&&(premove||selected>=0)){cancelPlan();return true}
+    return false;
+  }
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!e.defaultPrevented&&!game.hidden&&planning())cancelPlan();
@@ -1851,6 +1868,7 @@ const showcase=(()=>{
  const media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=media.matches;
  media.addEventListener?.('change',()=>{if(media.matches){paused=true;schedule()}});
  let frames=[],index=-1,ply=0,timer,paused=reduced,buttons=[];
+ createBoardInspector(board,{describe:i=>describeSquare(engine,frames[ply]?.pos,i,language)});
  function schedule(){
    clearTimeout(timer);
    play.textContent=paused?tr('Продолжить'):tr('Пауза');

@@ -43,7 +43,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 }
 #showcase,.game-layout,.editor-layout{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:var(--gap);align-items:center}
 #showcase{min-height:calc(100dvh - var(--head) - 24px);padding-top:18px}
-#screen-board{pointer-events:none}
+#screen-board .square,#watch-board .square{cursor:default}
 #screen-info{min-width:0;overflow:auto;display:grid;gap:28px;max-height:var(--edge);grid-template-rows:auto minmax(0,1fr)}
 .quick-play{display:grid;gap:10px}
 .quick-play button{font-weight:650;font-size:17px;gap:14px;padding:0 20px;height:58px;background:var(--raised);border-radius:8px}

@@ -47,6 +47,19 @@ try {
   await check('board');
   await page.setViewportSize({width:390,height:844});
   await page.locator('#round-clock').waitFor({state:'hidden',timeout:6000});
+  const inspect=page.locator('.board-inspector:not([hidden])');
+  await page.locator('#board .square').nth(52).click({button:'right'});
+  await inspect.waitFor();
+  assert.match(await inspect.innerText(),/e2/);
+  const suppressed=await page.locator('#board .square').nth(52).evaluate(cell=>{
+    const r=cell.getBoundingClientRect();
+    return !cell.dispatchEvent(new MouseEvent('contextmenu',{
+      bubbles:true,cancelable:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2
+    }));
+  });
+  assert(suppressed,'native context menu must be cancelled');
+  await page.keyboard.press('Escape');
+  await inspect.waitFor({state:'hidden'});
   await page.locator('#board .square').nth(52).tap();
   await page.locator('#board .square').nth(36).tap();
   await page.locator('#history').getByText('e4',{exact:true}).first().waitFor();

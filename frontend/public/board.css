@@ -143,7 +143,7 @@
 .friend-row strong,#watch-top strong{flex:1;min-width:90px}
 .friend-row small{color:#b4c6da}
 #social .live{color:#8ce5b5}
-#watch-board{max-width:min(65vh,620px);margin:16px 0;pointer-events:none}
+#watch-board{max-width:min(65vh,620px);margin:16px 0}
 #watch-board .last{background:#c9ae71}
 #social p{margin:12px 0}
 #social .action{white-space:normal;max-width:100%}
@@ -200,3 +200,10 @@
 .skin-card [aria-pressed=true]{color:#ffda8b;background:#463f36;border-color:#967e50;cursor:default}
 #shop p,#wallet-info{color:#becde0;line-height:1.5}
 #reward{color:#ffda8b;font-weight:600;font-size:14px}
+
+/* Native context menus are replaced by a compact, read-only square inspector. */
+.board{user-select:none;-webkit-touch-callout:none}
+.board-inspector{position:fixed;z-index:1000;max-width:min(290px,calc(100vw - 16px));box-sizing:border-box;padding:10px 13px;border:1px solid var(--rule,#303b49);border-radius:8px;background:var(--panel,#151c27);color:var(--ink,#e7ebf1);box-shadow:0 6px 24px #0008;pointer-events:none;display:grid;gap:4px;overflow-wrap:anywhere;font-size:13px;text-align:left}
+.board-inspector strong{font-size:14px}
+.board-inspector span{color:var(--accent,#9bc7f5)}
+.board-inspector p{margin:3px 0 0;color:var(--muted,#adbed3);line-height:1.4}
