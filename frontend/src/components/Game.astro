@@ -1,7 +1,3 @@
----
-import { existsSync } from 'node:fs';
-const cynTrack = existsSync(new URL('../../public/voices/cyn/ru.wav', import.meta.url));
----
 <section class="game" id="game" hidden>
         <div class="game-top">
           <button class="action" id="choose-other" type="button"><span data-ru="← Боты">← Bots</span></button>
@@ -77,7 +73,7 @@ const cynTrack = existsSync(new URL('../../public/voices/cyn/ru.wav', import.met
             </div>
             <div class="talk-box">
               <span id="talk-avatar" aria-hidden="true"></span>
-              <div class="talk-head"><strong id="talk-name"></strong><button type="button" id="voice-toggle" data-cyn-track={cynTrack ? "/voices/cyn/ru.wav" : undefined} aria-pressed="true" hidden></button><button id="mute-talk" type="button" aria-controls="talk"><span data-ru="Скрыть реплики">Hide dialogue</span></button></div>
+              <div class="talk-head"><strong id="talk-name"></strong><button type="button" id="voice-toggle" aria-pressed="true" hidden></button><button id="mute-talk" type="button" aria-controls="talk"><span data-ru="Скрыть реплики">Hide dialogue</span></button></div>
               <div id="talk" role="log" aria-live="polite" aria-atomic="true"></div>
             </div>
             <div class="game-status" aria-live="polite">

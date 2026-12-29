@@ -12,7 +12,7 @@ import { createVariantUI } from './variant-ui.js';
 import { tr, language, localizeStatic, switchLanguage } from './locale.js';
 import { ChessEngine } from './engine.js';
 import { endpoint, pages } from './routes.js';
-import { skins, defaultSkin, flatPiece } from './skins.js';
+import { skins, defaultSkin, flatPiece, paperPiece, arcadePiece } from './skins.js';
 const engine=ChessEngine();
 const $=id=>document.getElementById(id);
 localizeStatic();
@@ -73,7 +73,7 @@ const wemmbuAvatar=squareFace({
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
 const ratings=[
   {elo:1, strength:2400, voice:'aki', name:'Aki',symbol:'A',avatar:akiAvatar},
-  {elo:400,voice:'cyn',name:'CYN',symbol:'C',avatar:cynAvatar},
+  {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
   {elo:1600,name:'thebotaccount',symbol:'T',avatar:thebotaccountAvatar},
@@ -92,6 +92,7 @@ const pieceImages={};
 let activeSkin=defaultSkin,ownedSkins=new Set(skins.filter(s=>s.price===0).map(s=>s.id));
 let walletReady=false,skinPending=false,inboxPending=false,walletBalance=0,activeAvatar=0;
 const skinButtons=new Map();
+const skinTitle=skin=>language==='ru'&&skin.ru?skin.ru:skin.title;
 function standardPiece(type,side){
   const white=side==='w',edge=white?'#292933':'#111218',detail=white?'#48474e':'#c0c3ca';
   const face=white?'#fffef9':'#41424a',shade=white?'#dddcd6':'#202127';
@@ -138,7 +139,8 @@ function classicPiece(type,side){
 function pieceSource(type,side,skin){
   const key=skin+side+type;
   if(!pieceImages[key]){
-    const svg=cataloguePiece(type)?variantPieceSVG(type,side):skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):flatPiece(type,side);
+    const svg=cataloguePiece(type)?variantPieceSVG(type,side):skin==='classic'?classicPiece(type,side):skin==='standard'?standardPiece(type,side):
+      skin==='paper'?paperPiece(type,side):skin==='arcade'?arcadePiece(type,side):flatPiece(type,side);
     pieceImages[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   }
   return pieceImages[key];
@@ -166,7 +168,7 @@ function markSkin(){
     button.setAttribute('aria-pressed',String(selected));
     button.textContent=selected?tr('✓ Выбрано'):owned?tr('Выбрать'):tr('Купить · ')+skin.price+' Wcoin';
     button.disabled=selected||skinPending||(!walletReady&&location.protocol!=='file:')||(!owned&&(walletBalance<skin.price||location.protocol==='file:'));
-    button.setAttribute('aria-label',skin.title+' · '+button.textContent);
+    button.setAttribute('aria-label',skinTitle(skin)+' · '+button.textContent);
     button.title=!owned&&walletBalance<skin.price?tr('Нужно ещё ')+(skin.price-walletBalance)+' Wcoin':'';
   }
 }
@@ -195,11 +197,12 @@ async function chooseSkin(skin){
 for(const skin of skins){
   const card=document.createElement('article');
   card.className='skin-card';
-  card.innerHTML='<h3>'+skin.title+'</h3><div class="skin-preview"></div><footer><span>'+(skin.price?skin.price+' Wcoin':tr('Бесплатно'))+'</span><button type="button" class="action"></button></footer>';
+  card.innerHTML='<h3>'+skinTitle(skin)+'</h3><div class="skin-preview"></div><footer><span>'+(skin.price?skin.price+' Wcoin':tr('Бесплатно'))+'</span><button type="button" class="action"></button></footer>';
   const preview=card.querySelector('.skin-preview'),button=card.querySelector('button');
-  for(const side of 'bw')for(const type of 'kqrbnp')preview.append(chessPiece(type,side,skin.id));
+  const showcaseSet=skin.id==='paper'||skin.id==='arcade';
+  for(const side of showcaseSet?'wb':'bw')for(const type of showcaseSet?'kqbnrp':'kqrbnp')preview.append(chessPiece(type,side,skin.id));
   button.dataset.skin=skin.id;
-  button.setAttribute('aria-label',tr('Выбрать или купить ')+skin.title);
+  button.setAttribute('aria-label',tr('Выбрать или купить ')+skinTitle(skin));
   button.onclick=()=>chooseSkin(skin);
   skinButtons.set(skin.id,button);
   $('skin-list').append(card);
@@ -759,7 +762,7 @@ function say(event,m,victim){
  chatter=[{label,text}];
  said.set(event,ply);
  lastEvent=event;displayTalk();
- if(!online&&!result)voices.play(event,text);
+ if(!online&&!result)voices.play(event);
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
 function react(before,m,previous){
@@ -981,11 +984,7 @@ const gameSound=(()=>{
 const voices=createVoices($('voice-toggle'),gameSound.voiceBus,language);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){voices.stop();victory.clear()}});
 function playEffects(before,m){
-  if(result&&!online){
-    const event=result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win';
-    const spoken=selectedBot.voice==='cyn'&&m&&before?.turn===playerSide?chatter.at(-1)?.text:null;
-    voices.play(event,spoken);
-  }
+  if(result&&!online)voices.play(result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win');
   if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
   else if(m&&before){
     gameSound(m.promo?'promotion':m.castle?'castle':m.ep||before.board[m.to]?'capture':'move');
