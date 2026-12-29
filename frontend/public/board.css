@@ -7,7 +7,7 @@
     .side-picker { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-top:24px; color:#b6c1cf; font-size:14px; }
     .game-board-area { min-width:0; }
     .player-bar { display:flex; align-items:center; gap:12px; padding:10px 0; }
-    .player-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:8px; background:#40546b; color:#e4edf7; font-size:25px; }
+    .player-avatar { display:grid; place-items:center; width:40px; height:40px; border-radius:8px; background:#344256; color:#e4edf7; font-size:25px; }
     .player-details { display:flex; flex-direction:column; gap:2px; min-width:0; }
     .player-details strong { font-size:15px; }
     .player-details span { color:#a0adbb; font-size:12px; }
@@ -29,18 +29,18 @@
     .game-status strong { font-size:16px; display:block; } .game-status p { color:#a0adbb; font-size:13px; margin:5px 0 0; }
     .history-title { font-size:13px; color:#a0adbb; padding:12px 16px 7px; }
     .history-row { display:grid; grid-template-columns:30px 1fr 1fr; gap:8px; padding:8px 6px; font-size:14px; font-variant-numeric:tabular-nums; }
-    .history-row:nth-child(odd) { background:#303946; border-radius:4px; }
+    .history-row:nth-child(odd) { background:#202936; border-radius:4px; }
     .history-number { color:#9eafbf; }
     .game-actions { display:grid; gap:8px; padding:12px; border-top:1px solid #3a444f; }
     .game-actions .action { width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding-inline:5px;font-size:14px; }
     .game-actions svg { width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none; }
     .game-actions button:disabled { opacity:.45; cursor:not-allowed; }
-    .promotion { margin-top:10px; padding:12px; background:#36485d; border:1px solid #6987a5; border-radius:8px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+    .promotion { margin-top:10px; padding:12px; background:#28374a; border:1px solid #6987a5; border-radius:8px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
     .promotion button { font:30px/1 "Segoe UI Symbol",serif; background:#c9d5e1; border:0; border-radius:5px; padding:5px 9px; color:#253141; cursor:pointer; }
       .coord { font-size:7px; } .coord.rank { top:1px;left:1px; } .coord.file { bottom:1px;right:1px; }
       .square.capture::after { border-width:2px; inset:1px; }
   .bot-card.has-portrait .bot-symbol, #bot-avatar.has-portrait, .has-portrait img {border-radius:0; flex-shrink:0}
-.coach{padding:16px;background:#273545;border-bottom:1px solid #405065;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.coach{padding:16px;background:#1d2938;border-bottom:1px solid #303e50;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .coach strong{display:block;color:#a6d6ff;margin-bottom:4px}
 .coach p{margin:0;color:#dbe6f3}
 #review:not([hidden])+#advice:not([hidden]){border-top:1px solid #46576a;margin-top:12px;padding-top:12px}
@@ -63,7 +63,7 @@
 .promotion button.cancel{background:transparent;color:#daeafb;text-decoration:underline}
 .square.castling::after,.square.passant::after{content:attr(data-special);position:absolute;bottom:2px;left:50%;transform:translateX(-50%);border:0;border-radius:3px;background:#1f4567;color:white;font:600 clamp(8px,1vw,12px)/1.4 Arial;padding:1px 3px;width:auto;aspect-ratio:auto;z-index:3;white-space:nowrap}
 .square.partner{box-shadow:inset 0 0 0 3px #9ee4f5}
-.outcome{padding:10px 12px;border-radius:7px;background:#31465a;color:#e5f2ff;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:15px}
+.outcome{padding:10px 12px;border-radius:7px;background:#233448;color:#e5f2ff;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:15px}
 .outcome strong{color:#aedaff;font-size:18px}
 #claim{margin:8px 0 0}
 @media(max-width:600px){.choices small{font-size:10px}.board-frame .promotion{font-size:12px}.choices{gap:2px}.choices button{padding:4px 0}}
@@ -77,7 +77,7 @@
 .edit-row button{flex:1;padding:9px 6px;font-size:14px}
 .edit-row button:disabled{opacity:.42;cursor:default}
 .editor-tools p{font-size:13px;line-height:1.55;color:#b1bfce;margin:14px 0 0}
-.edit-divider{border-top:1px solid #414b58;margin:18px 0}
+.edit-divider{border-top:1px solid #303a47;margin:18px 0}
 #free-board{user-select:none;touch-action:manipulation}
 #free-board .square[draggable=true]{cursor:grab}
 #free-board .drop-here{box-shadow:inset 0 0 0 3px #f7e3a8;background:#789eab}
@@ -121,7 +121,7 @@
 .eval-value.dark{color:#fff7d9}
 #eval-switch{display:inline-flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;background:transparent;color:#b9c9dc;border:1px solid #495869;border-radius:7px;padding:8px 11px}
 #eval-switch::before{content:"";width:8px;height:16px;border:1px solid #91a1b1;border-radius:2px;background:linear-gradient(to bottom,#243237 50%,#faf4d7 50%)}
-#eval-switch[aria-pressed=true]{color:#e3efff;border-color:#739fc9;background:#354b64}
+#eval-switch[aria-pressed=true]{color:#e3efff;border-color:#739fc9;background:#283c54}
 #eval-switch:hover{border-color:#9bbddd}
 @media(max-width:600px){.position-layout{gap:4px}.eval-track{width:26px}.eval-value{font-size:10px}#eval-switch{padding:5px 8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.eval-fill{transition:none}}
@@ -137,9 +137,9 @@
 #inbox-count{background:#ecc77d;color:#20252c;padding:2px 7px;border-radius:20px;font-size:13px}
 #social{max-width:760px;margin:22px auto 0 0;overflow-wrap:anywhere}
 #social form,.friend-row,#watch-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#social input{flex:1;min-width:0;width:100%;padding:13px;border:1px solid #495d76;border-radius:7px;background:#191f27;color:inherit;font:inherit}
+#social input{flex:1;min-width:0;width:100%;padding:13px;border:1px solid #39495e;border-radius:7px;background:#0f151e;color:inherit;font:inherit}
 #social h2{margin:28px 0 10px;font-size:16px;color:#acc2dc}
-.friend-row{padding:14px;background:#2b3441;border-radius:9px;margin:7px 0}
+.friend-row{padding:14px;background:#202936;border-radius:9px;margin:7px 0}
 .friend-row strong,#watch-top strong{flex:1;min-width:90px}
 .friend-row small{color:#b4c6da}
 #social .live{color:#8ce5b5}
@@ -149,10 +149,10 @@
 #social .action{white-space:normal;max-width:100%}
 #move-nav{display:grid;grid-template-columns:repeat(2,1fr) auto repeat(2,1fr);align-items:center;gap:4px;padding:8px 10px}
 .online #move-nav{display:none}
-#move-nav button,.history-row button{background:#37465a;color:#e7edf5;border:0;border-radius:5px;cursor:pointer;padding:7px 3px}
+#move-nav button,.history-row button{background:#283548;color:#e7edf5;border:0;border-radius:5px;cursor:pointer;padding:7px 3px}
 #move-nav button{font:600 19px/1.2 "Segoe UI",sans-serif}
 #move-nav button:disabled{opacity:.35;cursor:default}
-#move-nav button:enabled:hover,.history-row button:hover{background:#4b6585}
+#move-nav button:enabled:hover,.history-row button:hover{background:#3a506b}
 #move-index{font-size:13px;font-variant-numeric:tabular-nums;color:#c7d5e5;padding:0 6px}
 .history-row button{background:transparent;text-align:left;font:inherit;padding:3px 6px}
 .history-row button[aria-current=true]{background:#e8c47d;color:#20252c;font-weight:600}
@@ -165,8 +165,8 @@
 #round-clock{z-index:9;display:grid;place-items:center;background:#101c2c88;color:#ffe0a0;font-size:clamp(52px,18cqw,130px);font-weight:750;text-shadow:0 3px 14px #101824}
 #plan-layer{pointer-events:none;z-index:4}
 #plan-layer.active{pointer-events:auto;touch-action:none;cursor:crosshair;user-select:none}
-#planner-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid #405065}
-#planner-tools button{border:1px solid #506079;border-radius:6px;color:#dae6f5;background:#344255;cursor:pointer;padding:7px 10px;font-size:14px}
+#planner-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid #303e50}
+#planner-tools button{border:1px solid #40516a;border-radius:6px;color:#dae6f5;background:#273244;cursor:pointer;padding:7px 10px;font-size:14px}
 #planner-tools button[aria-pressed=true]{color:#252b33;background:#e8c47d}
 #planner-tools small{width:100%;line-height:1.45;color:#b9c9de}
 #planner-tools button:disabled{opacity:.5;cursor:default}

@@ -1,8 +1,8 @@
 /* Layout and navigation */
 :root {
   color-scheme:dark;
-  --bg:#151d29;--panel:#202a38;--raised:#303e51;--rule:#334156;
-  --ink:#e7ebf1;--muted:#b4c6dc;--accent:#9bc7f5;
+  --bg:#0d1119;--panel:#151c27;--raised:#242e3c;--rule:#2b3747;
+  --ink:#e7ebf1;--muted:#adbed3;--accent:#9bc7f5;
   --light:#b3bfd1;--dark:#6983af;
   --max:1160px;--head:72px;--pad:clamp(16px,4vw,60px);
   --gap:clamp(22px,3.8vw,60px);
@@ -28,7 +28,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 .nav-button[aria-current],.nav-button:hover,.profile:hover{color:var(--accent)}
 .nav-button[aria-current]::after{content:'';position:absolute;inset:auto 0 0;height:2px;background:var(--accent)}
 .profile{min-width:0;gap:9px;font-size:14px;font-weight:600}
-.avatar{display:grid;place-items:center;flex:none;width:33px;height:33px;background:var(--raised);border:1px solid #42536a;border-radius:50%;font-size:15px}
+.avatar{display:grid;place-items:center;flex:none;width:33px;height:33px;background:var(--raised);border:1px solid #354257;border-radius:50%;font-size:15px}
 .username,.player-details strong{max-width:14vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #shop-link .wallet{margin-left:2px;font-size:12px}
 #inbox-count{position:absolute;top:6px;right:-9px;color:#142337;background:var(--accent);font-size:10px}
@@ -61,12 +61,12 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 #screen-list{display:grid;position:relative;grid-template-columns:40px 1fr 1fr;gap:2px;max-height:clamp(100px,28vh,284px);overflow:auto;font-size:14px;scrollbar-width:thin;scrollbar-color:#52657c transparent}
 #screen-list span{text-align:center;color:#91a1b4;padding:6px 0}
 #screen-list button{border-radius:4px;text-align:left;background:var(--panel);padding:5px 16px}
-#screen-list button:hover{background:#3e5067}
+#screen-list button:hover{background:#2c3a4b}
 #screen-list button[aria-current],.history-row button[aria-current=true]{background:var(--accent);color:#102035;font-weight:650}
 
 /* Board and play controls */
 .board{grid-template-rows:repeat(8,minmax(0,1fr));border-radius:5px;isolation:isolate}
-.square.light{background:var(--light);color:#30465f}
+.square.light{background:var(--light);color:#233449}
 .square.dark{background:var(--dark);color:#101d2f}
 .square.light.last,#watch-board .light.last{background:#a7bec1}
 .square.dark.last,#watch-board .dark.last{background:#688e9b}
@@ -80,14 +80,14 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 .game-top button,.action,.side-choice,#planner-tools button{font-size:14px;padding:10px 14px;min-height:42px;background:var(--raised);border-radius:6px;border:0;color:var(--ink);font-weight:550}
 .mode-switch{background:var(--panel);padding:3px;gap:2px;border-radius:7px}
 .mode-switch button{min-height:36px;padding:6px 12px;background:none;color:var(--muted)}
-.mode-switch button[aria-pressed=true],#eval-switch[aria-pressed=true],#planner-toggle[aria-pressed=true],.editor-tools .action[aria-pressed=true]{color:var(--accent);background:#344e6a}
+.mode-switch button[aria-pressed=true],#eval-switch[aria-pressed=true],#planner-toggle[aria-pressed=true],.editor-tools .action[aria-pressed=true]{color:var(--accent);background:#263c55}
 .game-layout,.editor-layout{align-items:start}
 .player-bar{height:54px;padding:6px 2px;gap:10px}
 .player-avatar,#player-avatar,.player-avatar.has-portrait{height:36px;width:36px;border-radius:5px;overflow:hidden;background:var(--raised);color:var(--ink)}
 #player-avatar{background:#9eafc5}
 .player-details strong{max-width:42vw}
 .player-bar.active .turn-dot{background:var(--accent);box-shadow:none}
-.game-panel,.editor-tools{max-height:calc(var(--edge) + 108px);background:var(--panel);border-radius:9px;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#41536b transparent}
+.game-panel,.editor-tools{max-height:calc(var(--edge) + 108px);background:var(--panel);border-radius:9px;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#35465b transparent}
 #planner-tools,.game-status,.talk-box,.coach{padding:14px 16px;border-bottom:1px solid var(--rule)}
 #planner-tools #sound-toggle{width:42px}
 #planner-tools #sound-toggle[aria-pressed=true]{color:var(--accent)}
@@ -97,7 +97,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 #talk-name,#talk b,.coach strong,.outcome strong,#social h2{color:var(--accent)}
 #mute-talk,#game-detail,.history-title,.player-details span,.section-subtitle,#wallet-info,#shop p{color:var(--muted)}
 .game-status p:empty{display:none}
-.coach,.outcome{background:#26384d;border-radius:0}
+.coach,.outcome{background:#1c2a3b;border-radius:0}
 .history-title{padding:14px 16px 6px}
 .history{max-height:190px;overflow:auto;scrollbar-width:thin;padding:0 10px 12px;font-size:14px}
 .history-row:nth-child(odd),.friend-row{background:var(--raised)}
@@ -106,7 +106,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 .game-actions .action{padding:6px;flex:1}
 #game .game-actions .action{width:auto}
 #resign{color:#ffb1a2}
-#round-clock{background:#151d2988;color:var(--accent);pointer-events:auto}
+#round-clock{background:#0d111988;color:var(--accent);pointer-events:auto}
 #round-clock span{pointer-events:none}
 
 /* Modes, profile, shop */
@@ -115,7 +115,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 .side-picker > span{margin-right:8px}
 .bot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
 .bot-card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 14px;align-items:center;text-align:left;background:var(--panel);padding:16px;border:1px solid var(--rule);border-radius:8px}
-.bot-card:hover{border-color:var(--accent);background:#2d4056}
+.bot-card:hover{border-color:var(--accent);background:#223245}
 .bot-symbol{display:grid;place-items:center;grid-row:1/3;font-size:36px;background:var(--raised);width:100%;aspect-ratio:1;border-radius:4px;overflow:hidden}
 .bot-name{align-self:end;font-size:17px;font-weight:650;overflow-wrap:anywhere}
 .bot-elo{align-self:start;font-size:14px;color:var(--muted)}
@@ -126,7 +126,7 @@ svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;heigh
 .edit-row button{padding-inline:6px}
 #sandbox h1{margin-bottom:20px}
 #free-help{color:var(--muted)}
-input,#social input{display:block;width:100%;font-size:16px;background:var(--bg);border:1px solid #495d76;padding:12px;border-radius:6px}
+input,#social input{display:block;width:100%;font-size:16px;background:var(--bg);border:1px solid #39495e;padding:12px;border-radius:6px}
 #lobby input{margin:6px 0 18px}
 #lobby #auth-box,#profile-panel,#room-options,.skin-card{background:var(--panel);border:1px solid var(--rule);padding:clamp(16px,3vw,26px);border-radius:9px;margin:18px 0}
 #lobby button:not(.variant-panel button){margin:5px 5px 2px 0}
@@ -136,7 +136,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #shop h2{margin-top:24px;font-size:18px}
 .skin-card{margin:0}
 .skin-card:has([aria-pressed=true]){border-color:var(--accent);box-shadow:none}
-.skin-card [aria-pressed=true]{background:#344e6a;color:var(--accent)}
+.skin-card [aria-pressed=true]{background:#263c55;color:var(--accent)}
 #skin-message{min-height:1.4em;margin-top:8px;color:var(--accent)}
 .skin-card button:disabled:not([aria-pressed=true]){opacity:.55}
 #watch-board{width:min(100%,calc(100dvh - 260px));margin-inline:auto}
@@ -292,13 +292,13 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #edit-piece{background:var(--accent);color:#112237;flex:none}
 .variant-palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #standard-palette{grid-template-columns:repeat(7,minmax(0,1fr))}
-.variant-palette button{display:flex;min-width:0;flex-direction:column;justify-content:center;align-items:center;min-height:66px;background:#2c3b4e;gap:3px;border:1px solid transparent;border-radius:6px;padding:5px 1px;font-size:12px;line-height:1.18}
+.variant-palette button{display:flex;min-width:0;flex-direction:column;justify-content:center;align-items:center;min-height:66px;background:#202c3c;gap:3px;border:1px solid transparent;border-radius:6px;padding:5px 1px;font-size:12px;line-height:1.18}
 .variant-palette .piece{width:36px;height:36px;flex:none}
 #standard-palette button{min-height:48px}
 #standard-palette button:has(img) span{display:none}
 #standard-palette button:last-child{font-size:11px}
 .variant-palette span{overflow-wrap:anywhere;min-width:0}
-.variant-palette button[aria-pressed=true]{border-color:#b3ddff;background:#405c7c;box-shadow:inset 0 0 0 1px #b3ddff}
+.variant-palette button[aria-pressed=true]{border-color:#b3ddff;background:#304967;box-shadow:inset 0 0 0 1px #b3ddff}
 .rule-footer{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .rule-footer .action{min-width:160px}
 #rule-feedback{color:var(--accent);font-size:13px}
@@ -320,7 +320,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #variant-moves .slide:before{width:47%;border:3px solid #153f60;box-shadow:0 0 0 1px #e1f4ff77}
 #variant-moves .off-line{opacity:.52}
 #move-list{display:flex;flex-wrap:wrap;gap:5px;max-height:120px;overflow:auto;margin-top:8px}
-#move-list button{border:1px solid #405776;background:#293b51;padding:7px;border-radius:5px;font-size:12px}
+#move-list button{border:1px solid #34455b;background:#1e2b3c;padding:7px;border-radius:5px;font-size:12px}
 .variant-rule-row{border-bottom:1px solid var(--rule);padding:8px 0;font-size:13px;overflow-wrap:anywhere}
 .variant-rule-row summary{cursor:pointer;color:var(--accent)}
 .variant-rule-row .piece{display:inline-block;width:36px;height:36px;vertical-align:middle;margin-right:6px}
@@ -385,10 +385,10 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .coach-head{justify-content:space-between}
 .coach-head strong{font-size:13px;margin:0;color:var(--muted)}
 .coach button,#review-game,#watch-controls button,#watch-history button{
-  border-radius:6px;color:var(--ink);background:#354b65;min-height:36px;
+  border-radius:6px;color:var(--ink);background:#29394d;min-height:36px;
   padding:7px 10px;font-size:13px;font-weight:600;
 }
-.coach button:hover,#watch-controls button:enabled:hover,#watch-history button:hover{background:#465f7f}
+.coach button:hover,#watch-controls button:enabled:hover,#watch-history button:hover{background:#344961}
 #review-game,#hint-toggle[aria-expanded=true],#watch-history button[aria-current]{
   background:var(--accent);color:#152638
 }
@@ -457,7 +457,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 
 #voice-toggle{border:1px solid var(--rule);border-radius:6px;font-size:12px;padding:6px 9px;
   min-height:32px;color:var(--muted);background:var(--panel)}
-#voice-toggle[aria-pressed=true]{background:#344e6a;color:var(--accent)}
+#voice-toggle[aria-pressed=true]{background:#263c55;color:var(--accent)}
 #voice-toggle:hover{border-color:var(--accent)}
 
 .profile-label{display:grid;min-width:0;text-align:left}
@@ -539,7 +539,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   position:relative;display:grid;justify-items:center;gap:clamp(4px,1.3cqw,10px);
   width:min(80%,320px);padding:clamp(13px,3.8cqw,26px);
   border:1px solid #e7bb665c;border-radius:clamp(9px,3cqw,18px);
-  background:linear-gradient(150deg,#2c3b50,#192333 65%);
+  background:linear-gradient(150deg,#243144,#141c28 65%);
   box-shadow:0 12px 38px #09132299,inset 0 1px 0 #ffffff17;
   color:#edf1f8;text-align:center
 }
@@ -582,7 +582,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #player-stats{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .stats-head,.stats-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .stats-head h2,#player-stats h3{margin:0;color:var(--ink);font-size:16px;font-weight:650}
-#stats-side{background:var(--raised);border:1px solid #536781;color:var(--ink);padding:8px;border-radius:6px;font:inherit;min-height:40px}
+#stats-side{background:var(--raised);border:1px solid #40516a;color:var(--ink);padding:8px;border-radius:6px;font:inherit;min-height:40px}
 .stats-summary{margin:14px 0 8px;align-items:baseline}
 #stat-rate{font-size:30px;color:var(--ink);letter-spacing:-.03em}
 #stat-games{color:var(--ink);font-size:16px}
@@ -608,7 +608,10 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 }
 
 /* Profile customization */
-.preset-avatar{background:var(--avatar-color)!important;color:#fff;text-shadow:0 1px 3px #0007;font-variant-emoji:emoji}
+.preset-avatar{
+  background:var(--avatar-color) url('/avatar-atlas.png') var(--avatar-x) var(--avatar-y)/600% 500% no-repeat!important;
+  color:#fff;overflow:hidden
+}
 .profile-customize{border-bottom:1px solid var(--rule);padding-bottom:10px}
 .profile-customize details+details{border-top:1px solid var(--rule)}
 .profile-customize summary{display:flex;align-items:center;gap:10px;padding:10px 0;min-height:44px;cursor:pointer;list-style:none;font-weight:600}
@@ -618,7 +621,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #profile-avatar{width:44px;height:44px;font-size:26px}
 .nick-cost{font-size:12px;color:var(--accent);font-weight:500;white-space:nowrap;margin-inline-start:auto}
 .nick-cost+.profile-chevron{margin-inline-start:0}
-#avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(45px,1fr));gap:7px;padding:6px 0 12px}
+#avatar-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:6px 0 12px}
 #lobby #profile-panel .avatar-option{
   aspect-ratio:1;min-width:0;display:grid;place-items:center;
   border:2px solid transparent;border-radius:10px;background:var(--raised);font-size:25px;margin:0
@@ -631,4 +634,4 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #profile-message:not(:empty){display:block;color:#70d6ab;padding-block:6px}
 .friend-avatar{width:30px;height:30px;font-size:18px}
 .player-avatar.preset-avatar{display:grid;place-items:center;font-size:24px}
-@media(max-width:400px){#avatar-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:340px){#avatar-grid{gap:5px}}

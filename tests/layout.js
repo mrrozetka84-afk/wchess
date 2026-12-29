@@ -96,7 +96,11 @@ try {
   assert.equal(await page.locator('#avatar-grid button').count(),31);
   await page.locator('#avatar-grid button').nth(14).click();
   await page.locator('#profile-message').filter({hasText:'Avatar updated'}).waitFor();
-  assert.equal(await page.locator('.profile .avatar').textContent(),'💎');
+  assert.equal(await page.locator('.profile .avatar').getAttribute('data-avatar-id'),'14');
+  assert.equal(await page.locator('.profile .avatar').textContent(),'');
+  assert((await page.locator('.profile .avatar').evaluate(el=>getComputedStyle(el).backgroundImage)).includes('avatar-atlas'));
+  const atlas=await page.request.get('/avatar-atlas.png');
+  assert(atlas.ok(),'Avatar artwork loads');
   await page.locator('#nick-menu summary').click();
   assert.equal(await page.locator('#nick-cost').textContent(),'Free');
   assert(await page.locator('#new-nick').isVisible());
