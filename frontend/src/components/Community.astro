@@ -139,6 +139,9 @@
     <small id="copy-status" role="status"></small><p><span data-ru="Отправь код другу. Ты играешь белыми. Партия начнётся, когда друг подключится.">Send the code to a friend. You play White. The game starts when your friend joins.</span></p><button id="edit-room-rules" type="button" class="action"><span data-ru="Изменить правила">Edit rules</span></button> <button id="cancel-room" class="action"><span data-ru="Закрыть комнату">Close room</span></button></div>
   <button id="resume-room" class="action primary" hidden></button>
   <div id="matchmaking" class="matchmaking">
+  <label id="queue-bot-option" hidden><input type="checkbox" id="queue-bots" checked />
+    <span data-ru="Если за 7 секунд нет игрока, играть с ботом без изменения Elo">Allow an unrated bot after 7 seconds without a player</span>
+  </label>
   <button id="find-match" type="button" class="action primary"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span data-ru="Найти соперника">Find opponent</span></button>
   <div id="match-search" hidden><p id="match-search-status" role="status" aria-live="polite"><span data-ru="Поиск соперника…">Searching for opponent…</span></p><button id="cancel-search" type="button" class="action"><span data-ru="Отменить поиск">Cancel search</span></button></div>
 </div>

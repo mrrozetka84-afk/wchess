@@ -704,3 +704,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #stats-captures>div{display:grid;justify-items:center;gap:4px;padding:9px 0;border-radius:7px;background:var(--bg);font-size:clamp(10px,2.7vw,13px)}
 #stats-captures img.piece{position:static;display:block;width:min(34px,80%);height:34px;object-fit:contain;transform:none}
 #stats-captures b{font-size:17px;color:var(--ink);overflow-wrap:anywhere;max-width:100%}
+
+#lobby #queue-bot-option{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.4;margin:0 0 10px;color:var(--muted);cursor:pointer}
+#lobby #queue-bot-option[hidden]{display:none}
+#lobby #queue-bots{width:18px;height:18px;min-width:18px;min-height:18px;flex:none;margin:0;accent-color:var(--accent);cursor:pointer}

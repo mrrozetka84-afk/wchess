@@ -1866,7 +1866,7 @@ function openLobby(profile=false){
  if(location.protocol==='file:'){errorMsg(tr('Для сетевой игры открой сайт через сервер Wchess.'));return}
  requestRoom('state');
  if(profile)return;
- poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom(searching?'matchStatus':'state')},1100);
+ poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom(searching?'matchStatus':'state',searching?{humansOnly:!$('queue-bots').checked}:{})},1100);
 }
 function openFriends(){
  if(location.protocol==='file:'){errorMsg(tr('Друзья доступны через сервер Wchess.'));return}
@@ -2000,6 +2000,10 @@ function displayRoom(data,action,extraPeer){
  $('find-match').hidden=searching;
  $('find-match').disabled=false;
  $('match-search').hidden=!searching;
+ $('queue-bot-option').hidden=!data.queueBots||active||searching;
+ $('match-search-status').textContent=($('queue-bots').checked&&data.queueBots)
+   ?(language==='ru'?'Ищем игрока… Через 7 секунд возможна игра с ботом.':'Looking for a player… A bot can join after 7 seconds.')
+   :(language==='ru'?'Ищем игрока…':'Looking for a player…');
  $('cancel-search').disabled=false;
  $('edit-room-rules').hidden=!g||!!g.b||g.result||g.w!==account;
  $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
@@ -2024,8 +2028,9 @@ function syncMatch(g){
   savedTraining=training;training=false;online=true;game.classList.add('online');$('lobby').hidden=true;
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
-  startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400,avatarId:g.avatars?.[engine.opposite(playerSide)]},true);
+  startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:g.ratings?.[engine.opposite(playerSide)]??400,avatarId:g.avatars?.[engine.opposite(playerSide)]},true);
   $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.variant?(language==='ru'?'Модовая игра':'Custom game')+' · '+g.code:g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
+  if(g.bot)heading.textContent=language==='ru'?'Онлайн · Бот · Без рейтинга':'Online · Bot · Unrated';
   $('choose-other').textContent=tr('← Лобби');
  }
  if(g.ratings){
@@ -2083,6 +2088,10 @@ function requestRoom(action,extra={}){
  });
 }
 $('auth-box').onsubmit=e=>{e.preventDefault();requestRoom(e.submitter?.value||'login',{name:$('nick').value,password:$('pass').value})};
+try{$('queue-bots').checked=localStorage.getItem('wchess.queueBots')!=='off'}catch{}
+$('queue-bots').onchange=()=>{
+ try{localStorage.setItem('wchess.queueBots',$('queue-bots').checked?'on':'off')}catch{}
+};
 $('find-match').onclick=()=>{
  if(searching||searchRequested)return;
  searchRequested=true;$('find-match').disabled=true;requestRoom('findMatch');

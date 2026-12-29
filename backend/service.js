@@ -1,3 +1,4 @@
+import {createOpponent,waitForHuman,delayFor,pickMove} from './queue-bots.js';
 import { finishers,finisherById } from '../frontend/public/finishers.js';
 import { renameAccount, renameTerms, normalizeName } from './profile.js';
 import { validAvatar } from '../frontend/public/avatars.js';
@@ -44,6 +45,7 @@ export function service(db, repo, days=30) {
  }
  const limits = new Map();
  const SEARCH_LEASE=15000;
+ const botsEnabled=process.env.WCHESS_QUEUE_BOTS!=='0';
  let busy=0;
 
  function throttle(ip) {
@@ -65,7 +67,7 @@ export function service(db, repo, days=30) {
    const rows=statement(`SELECT data FROM rooms WHERE
      (json_extract(data,'$.w')=? OR json_extract(data,'$.b')=?)
      AND json_extract(data,'$.result') IS NOT NULL AND json_extract(data,'$.b') IS NOT NULL
-     AND json_extract(data,'$.variant') IS NULL`).all(name,name);
+     AND json_extract(data,'$.bot') IS NULL AND json_extract(data,'$.variant') IS NULL`).all(name,name);
    const rewards=one(`SELECT COALESCE(SUM(CASE WHEN "match" LIKE 'admin:%' THEN 0 ELSE amount END),0) AS earned,
      COUNT(CASE WHEN "match" LIKE 'bot:%' THEN 1 END) AS botWins
      FROM coin_rewards WHERE owner=?`,name);
@@ -151,7 +153,7 @@ export function service(db, repo, days=30) {
       if(!game?.b||![game.w,game.b].includes(peer)||game.w===name||game.b===name||
         (d.match&&game.code!==d.match)||(game.result&&!subscribed))return {watch:null};
       const {w,b,pos,last,code,moves,result,variant}=game;
-      const equipped=boardSkins(w,b);
+      const equipped=gameSkins(game);
       if(!result){
         viewers.delete(key);
         viewers.set(key,{code,lo,hi,equipped,until:now+120000});
@@ -197,16 +199,43 @@ export function service(db, repo, days=30) {
    if(E.check(pos,'w')||E.check(pos,'b')||E.outcome(pos,[E.key(pos)]))fail('Invalid starting position');
    g.variant=config;g.rulesVersion=random(16);g.pos=pos;g.keys=[E.key(pos)];
  }
+ function gameSkins(g){
+   const pair=boardSkins(g.w,g.b);
+   if(g.bot)pair[g.bot.side]=g.bot.skin;
+   return pair;
+ }
+ function applyMove(g,moves,m){
+   recordMove(E,g,moves,m);
+   g.moves.push(E.notation(g.pos,m,moves));g.last=m;g.pos=E.make(g.pos,m);
+   g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
+ }
+ function advanceOpponent(g){
+   if(!g?.bot||g.result||g.pos.turn!==g.bot.side||Date.now()<g.bot.due)return;
+   const moves=E.legal(g.pos);
+   const move=pickMove(E,g,moves);
+   if(!move)return;
+   applyMove(g,moves,move);
+   save(g);
+ }
  function save(g){
   if(g.b&&g.result?.kind==='mate'&&g.result.winner){
-    const fx=wallet(g[g.result.winner]).activeFinisher;
+    const fx=g.bot?.side===g.result.winner?g.bot.finisher:wallet(g[g.result.winner]).activeFinisher;
     if(fx)g.result.finisher=fx;
   }
   if(g.b&&!g.moves.length&&!g.result&&!g.startsAt)g.startsAt=Date.now()+3000;
-  if(g.b && !g.variant && g.result?.winner) g.result.rewardAmount = WIN_COINS;
+  if(g.bot){
+    if(!g.result&&g.pos.turn===g.bot.side)
+      g.bot.due=Math.max(Date.now(),g.startsAt||0)+delayFor(E,g);
+    else delete g.bot.due;
+    if(g.result?.kind==='mate'&&g.result.winner!==g.bot.side){
+      g.result.rewardAmount=WIN_COINS;
+      credit('bot:online:'+g.code,g[g.result.winner]);
+    }
+  }
+  if(g.b && !g.bot && !g.variant && g.result?.winner) g.result.rewardAmount = WIN_COINS;
   // Inside the same transaction as the result. A finished room rejects further
   // moves, resignations and draw claims, including repeated network requests.
-  if(g.b&&!g.variant){
+  if(g.b&&!g.bot&&!g.variant){
     // Refresh unfinished games that began under the old default rating.
     g.ratings={w:rating(g.w),b:rating(g.b)};
     if(g.result&&!g.result.eloChange){
@@ -223,7 +252,7 @@ export function service(db, repo, days=30) {
   repo.saveRoom(g);
   // A reserved player can no longer be paired by matchmaking.
   for(const name of [g.w,g.b])if(name)run('DELETE FROM matchmaking WHERE name=?',name);
-  if(g.b && !g.variant && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
+  if(g.b && !g.bot && !g.variant && g.result?.winner) credit('room:'+g.code,g[g.result.winner]);
   if(!g.moves.length&&!g.result)for(const n of [g.w,g.b])if(n)
     run('UPDATE friends SET challenger=NULL,expires=NULL WHERE lo=? OR hi=?',n,n);
  }
@@ -378,6 +407,9 @@ export function service(db, repo, days=30) {
        return {name,guest:visitor,...wallet(name),stats:profileStats(name),...adminInfo(name)};
      const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d,token):{};
      let g=room(current(name)||'');
+     // A normal online poll advances at most one due move. No per-game timers.
+     if(a==='state'&&g?.bot&&!g.result&&g.bot.side===g.pos.turn&&Date.now()>=g.bot.due)
+       transaction(db,()=>advanceOpponent(g));
      if(a==='findMatch'||a==='matchStatus'||a==='cancelSearch'){
        const now=Date.now();
        run('DELETE FROM matchmaking WHERE expires<=?',now);
@@ -389,7 +421,8 @@ export function service(db, repo, days=30) {
          }else{
            run('UPDATE matchmaking SET expires=? WHERE name=?',now+SEARCH_LEASE,name);
          }
-         if(one('SELECT 1 FROM matchmaking WHERE name=?',name)){
+         const queued=one('SELECT joined_at FROM matchmaking WHERE name=?',name);
+         if(queued){
            const candidates=statement('SELECT name FROM matchmaking WHERE name<>? AND expires>? ORDER BY joined_at,name').all(name,now);
            for(const {name:peer} of candidates){
              if(playing(peer)){run('DELETE FROM matchmaking WHERE name=?',peer);continue}
@@ -397,6 +430,13 @@ export function service(db, repo, days=30) {
              g={code:newCode(),w,b,pos,keys:[E.key(pos)],moves:[],result:null,matchmade:true};
              save(g);
              break;
+           }
+           if(botsEnabled&&d.humansOnly!==true&&a==='matchStatus'&&now-queued.joined_at>=waitForHuman&&(!g||g.result)){
+             const side=crypto.randomInt(2)?'w':'b',human=E.opposite(side),pos=E.initial();
+             const elo=rating(name),bot=createOpponent(elo,side);
+             g={code:newCode(),[human]:name,[side]:bot.name,bot,pos,keys:[E.key(pos)],
+               moves:[],result:null,matchmade:true,ratings:{[human]:elo,[side]:bot.elo}};
+             save(g);
            }
          }
        }
@@ -430,15 +470,23 @@ export function service(db, repo, days=30) {
      else{
      const moves=E.legal(g.pos),m=moves.find(x=>x.from===d.from&&x.to===d.to&&x.promo===d.promo);
      if(!m)fail('Недопустимый ход');
-     recordMove(E,g,moves,m);
-     g.moves.push(E.notation(g.pos,m,moves));g.last=m;g.pos=E.make(g.pos,m);g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
+     applyMove(g,moves,m);
      }}
      save(g);
      }}
      if(g&&g.result&&!g.b)g=null;
-     if(g){g.skins=boardSkins(g.w,g.b);g.claim=E.claimable(g.pos,g.keys);g.avatars={w:profile(g.w)?.avatar??0,b:g.b?profile(g.b)?.avatar??0:0};delete g.keys;delete g.performance;}
+     if(g){
+       g.skins=gameSkins(g);
+       g.claim=E.claimable(g.pos,g.keys);
+       g.avatars={w:profile(g.w)?.avatar??0,b:g.b?profile(g.b)?.avatar??0:0};
+       if(g.bot){
+         g.avatars[g.bot.side]=g.bot.avatar;
+         g.bot={side:g.bot.side};
+       }
+       delete g.keys;delete g.performance;
+     }
      const searching=!!one('SELECT 1 FROM matchmaking WHERE name=? AND expires>?',name,Date.now());
-     return ({searching,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
+     return ({searching,queueBots:botsEnabled,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
 
    };
    return reads.has(a) || a==='login' || a==='register' ? execute() : transaction(db,execute);

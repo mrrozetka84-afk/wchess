@@ -31,7 +31,7 @@ export function repository(sqlite) {
     saveRoom(game) {
       const {code} = game;
       orm.insert(rooms).values({code,data:game}).onConflictDoUpdate({target:rooms.code,set:{data:game}}).run();
-      for (const name of [game.w,game.b]) if (name)
+      for (const name of [game.w,game.b]) if (name && name!==game.bot?.name)
         orm.insert(active).values({name,code}).onConflictDoUpdate({target:active.name,set:{code}}).run();
     }
   };
