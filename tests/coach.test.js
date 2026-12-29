@@ -77,3 +77,23 @@ test('Pawn control arrows stay on the board, including edge files',()=>{
     for(const a of report.arrows.slice(1))expect(Math.abs(a.from%8-a.to%8)).toBe(1);
   }
 });
+
+test('Nc2+ forks king, queen and rook, and Qd4 cannot ignore the next capture',()=>{
+  const board=['r..qkb.r','...pp...','.p....p.','pB..P..p','.n.....P','........','PP...P..','R.BQK...'].join('').split('').map(x=>x==='.'?null:x);
+  const p={...E.initial(),board,rights:''};
+  const move=find(p,'Qd4'),review=coach.feedback(p,move,coach.analyse(p),1600,'ru');
+  expect(review.tone).toBe('bad');
+  expect(review.text).toContain('Nxd4');
+  const next=E.make(p,move),checked=E.make(next,find(next,'Nc2+'));
+  const arrows=coach.checkArrows(checked,'ru');
+  expect(arrows.map(a=>[a.kind,E.square(a.from),E.square(a.to)])).toEqual([
+    ['reply','c2','e1'],['reply','c2','d4'],['reply','c2','a1']
+  ]);
+  expect(E.legal(checked).length).toBe(4);
+  for(const escape of E.legal(checked)){
+    const after=E.make(checked,escape);
+    expect(escape.from).toBe(60);
+    expect(E.legal(after).some(m=>m.from===50&&m.to===35)).toBe(true);
+  }
+  expect(coach.checkArrows(next,'en')).toEqual([]);
+});

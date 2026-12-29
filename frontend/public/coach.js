@@ -5,21 +5,52 @@ export function createCoach(E) {
   const captured = (p,m) => m.ep ? 'p' : p.board[m.to]?.toLowerCase();
   const same = (a,b) => a.from===b.from && a.to===b.to && a.promo===b.promo;
 
+  // A checking reply forces a response. Search every escape and the
+  // opponent's follow-up captures, including the immediate recapture.
+  function resolveCheck(checked,responses){
+    let score=-Infinity,escape=null,follow=null;
+    for(const evasion of responses){
+      const p=E.make(checked,evasion),moves=E.legal(p);
+      let value=-E.evaluate(p),take=null;
+      if(!moves.length)value=E.check(p)?mate-3:0;
+      else if(E.insufficient(p)||p.half>=150)value=0;
+      else for(const m of moves){
+        if(!captured(p,m))continue;
+        const end=E.make(p,m),backs=E.legal(end);
+        let v=E.evaluate(end);
+        if(!backs.length)v=E.check(end)?-mate+4:0;
+        else if(E.insufficient(end))v=0;
+        else for(const b of backs){
+          if(b.to===m.to)v=Math.max(v,-E.evaluate(E.make(end,b)));
+        }
+        if(v<value){value=v;take=m}
+        if(value<=score)break;
+      }
+      if(value>score){score=value;escape=evasion;follow=take}
+    }
+    return {score,escape,follow};
+  }
+
   function scoreMove(pos,m) {
     const next=E.make(pos,m), replies=E.legal(next);
     if(!replies.length) return {m,score:E.check(next)?mate:0,draw:!E.check(next)};
     if(E.insufficient(next)||next.half>=150) return {m,score:0,draw:true};
-    let score=Infinity,reply=null,continuation=null;
+    let score=Infinity,reply=null,continuation=null,follow=null;
     for(const r of replies) {
       const after=E.make(next,r);
-      let value=E.evaluate(after), recapture=null;
+      let value=E.evaluate(after), recapture=null,tactic=null;
       // Extend tactical lines through an immediate recapture so that a
       // defended piece isn't automatically counted as lost.
       const takes=captured(next,r);
-      if(E.check(after)||takes) {
+      const checking=E.check(after);
+      if(checking||takes) {
         const responses=E.legal(after);
         if(!responses.length) value=E.check(after)?-mate:0;
         else if(E.insufficient(after)||after.half>=150) value=0;
+        else if(checking){
+          const line=resolveCheck(after,responses);
+          value=line.score;recapture=line.escape;tactic=line.follow;
+        }
         else if(takes) for(const back of responses) {
           if(back.to!==r.to) continue;
           const end=E.make(after,back);
@@ -27,10 +58,10 @@ export function createCoach(E) {
           if(gain>value){value=gain;recapture=back}
         }
       } else if(after.half>=150) value=0;
-      if(value<score){score=value;reply=r;continuation=recapture}
+      if(value<score){score=value;reply=r;continuation=recapture;follow=tactic}
       if(score===-mate) break;
     }
-    return {m,score,reply,continuation};
+    return {m,score,reply,continuation,follow};
   }
 
   function analyse(pos,moves=E.legal(pos)) {
@@ -41,6 +72,25 @@ export function createCoach(E) {
     if(cache.size>=64)cache.delete(cache.keys().next().value);
     cache.set(key,analysis);
     return {pos,...analysis};
+  }
+
+  // Check and fork markers describe the current board only.
+  function checkArrows(pos,lang){
+    if(!E.check(pos))return [];
+    const king=pos.board.indexOf(pos.turn==='w'?'K':'k');
+    const foe={...pos,turn:E.opposite(pos.turn),ep:-1};
+    const board=pos.board.slice();
+    board[king]=pos.turn==='w'?'P':'p';
+    const sources=new Set(E.legal({...foe,board}).filter(m=>m.to===king).map(m=>m.from));
+    const targets=new Set();
+    const arrows=[];
+    for(const from of sources)arrows.push({kind:'reply',from,to:king,label:(lang==='ru'?'Шах ':'Check ')+E.square(king)});
+    for(const m of E.legal(foe)){
+      if(!sources.has(m.from)||!pos.board[m.to]||targets.has(m.to)||E.values[captured(foe,m)]<300)continue;
+      targets.add(m.to);
+      arrows.push({kind:'reply',from:m.from,to:m.to,label:(lang==='ru'?'Под боем ':'Attacked ')+E.square(m.to)});
+    }
+    return arrows.slice(0,3);
   }
 
   // Overlay coordinates are always from White's perspective. The UI rotates
@@ -158,6 +208,12 @@ export function createCoach(E) {
     let text=describe(actual),alternative='',variation='';
     const after=E.make(pos,move),r=actual.reply;
     if(actual.score===-mate)text=say('Я могу сразу поставить мат — ','I can mate immediately with ')+E.notation(after,r)+'.';
+    else if(actual.follow&&loss>=45){
+      const check=E.make(after,r),p=E.make(check,actual.continuation);
+      const san=E.notation(after,r),escape=E.notation(check,actual.continuation),take=E.notation(p,actual.follow);
+      text=say('После '+san+' нужно снять шах. Например, на '+escape+' я забираю '+piece(captured(p,actual.follow))+' ходом '+take+'.',
+        'After '+san+' you must answer the check. For example, after '+escape+' I take '+piece(captured(p,actual.follow))+' with '+take+'.');
+    }
     else if(r&&loss>=45&&captured(after,r)){
       text+=say(' Я могу забрать ',' I can take ')+piece(captured(after,r))+say(' ходом ',' with ')+E.notation(after,r)+'.';
       if(actual.continuation&&elo>=1200)text+=say(' У тебя есть ответ ',' You can reply with ')+E.notation(E.make(after,r),actual.continuation)+'.';
@@ -174,5 +230,5 @@ export function createCoach(E) {
     return {grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
       text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
   }
-  return {analyse,feedback};
+  return {analyse,feedback,checkArrows};
 }

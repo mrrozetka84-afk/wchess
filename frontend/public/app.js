@@ -210,7 +210,7 @@ const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('лад
 const coach=createCoach(engine);
 const analyse=coach.analyse;
 let hintPosition=null;
-let shownReport=null;
+let shownReport=null, currentThreats=[];
 const playerPly=()=>playerSide==='w'?1:2;
 function reviewPly(){
   const n=history.length;
@@ -261,6 +261,7 @@ function nextLine(pool,previous){
 }
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
+  currentThreats=[];
   $('review-game').hidden=online||!result||!timeline[playerPly()];
   if(online||!training){
     lesson=report=hintPosition=shownReport=null;
@@ -271,6 +272,7 @@ function refreshLesson(){
   lesson=!result&&position.turn===playerSide?analyse(position,legalMoves):null;
   const n=reviewPly(), tip=lesson?.best?.m;
   report=reviewAt(n);
+  if(position.turn===playerSide&&!result)currentThreats=coach.checkArrows(position,language);
   const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
   $('coach').hidden=!report&&!tip;
   $('coach-name').textContent=selectedBot.name+' · '+selectedBot.elo+' Elo';
@@ -288,7 +290,7 @@ function refreshLesson(){
     $('grade').textContent=report.grade;
     $('grade').dataset.tone=report.tone;
     const labels=[];
-    for(const arrow of report.arrows){
+    for(const arrow of n===history.length?report.arrows:currentThreats){
       if(!arrow.label)continue;
       const item=document.createElement('span');
       item.className='coach-'+arrow.kind;
@@ -1144,28 +1146,14 @@ function resolvePlan(){
   if(!p||result||position.turn!==playerSide||history.length!==p.ply+1||position.board[p.from]!==p.piece)return;
   return legalMoves.find(m=>m.from===p.from&&m.to===p.to&&m.promo===p.promo);
 }
-// The last annotation belongs to the player's ply. Don't draw attacks through
-// a piece the bot just moved into the line, or from a piece it has taken.
+// A review is valid only on its own ply. After the bot moves, show live threats.
 function visibleCoachArrows(){
   if(online||!training||pendingPromotion||premove||plannerOn)return [];
   if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
-  if(!report||selected>=0||marks.size||hintPosition===position)return [];
-  const n=reviewPly(),frame=timeline[n];
-  if(!frame||frame.analysis!==report)return [];
-  if(n===history.length)return report.arrows;
-  const before=frame.position;
-  return report.arrows.filter(a=>{
-    if(a.kind==='played')return true;
-    if(a.kind==='better')return a.from===frame.lastMove.from||position.board[a.from]===before.board[a.from];
-    if(a.kind==='reply'&&lastMove?.from===a.from&&lastMove.to===a.to)return true;
-    if(position.board[a.from]!==before.board[a.from]||position.board[a.to]!==before.board[a.to])return false;
-    const dx=a.to%8-a.from%8,dy=(a.to>>3)-(a.from>>3);
-    if(dx&&dy&&Math.abs(dx)!==Math.abs(dy))return true;
-    const step=Math.sign(dx)+8*Math.sign(dy);
-    if(!step)return false;
-    for(let i=a.from+step;i!==a.to;i+=step)if(position.board[i])return false;
-    return true;
-  });
+  if(selected>=0||marks.size||hintPosition===position)return [];
+  if(position.turn===playerSide)return currentThreats;
+  const frame=timeline[history.length];
+  return report&&frame?.analysis===report?report.arrows:[];
 }
 function drawCoachArrows(){
   const layer=$('coach-layer');
