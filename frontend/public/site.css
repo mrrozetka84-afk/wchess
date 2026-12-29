@@ -527,3 +527,51 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .friend-more summary:hover,.friend-more[open] summary{background:var(--panel)}
 .friend-more[open]{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .friend-more .action{color:#ffb5a8;background:var(--panel)}
+
+/* Victory reward: a temporary, non-interactive layer above the board. */
+#victory-fx{
+  position:absolute;inset:0;z-index:8;display:grid;place-items:center;
+  border-radius:5px;overflow:hidden;pointer-events:none;
+  background:radial-gradient(ellipse at center,#101a2bb5 0,#101a2b44 45%,transparent 78%)
+}
+.victory-card{
+  position:relative;display:grid;justify-items:center;gap:clamp(4px,1.3cqw,10px);
+  width:min(80%,320px);padding:clamp(13px,3.8cqw,26px);
+  border:1px solid #e7bb665c;border-radius:clamp(9px,3cqw,18px);
+  background:linear-gradient(150deg,#2c3b50,#192333 65%);
+  box-shadow:0 12px 38px #09132299,inset 0 1px 0 #ffffff17;
+  color:#edf1f8;text-align:center
+}
+.victory-coins{
+  position:relative;display:grid;place-items:center;
+  width:clamp(100px,32cqw,180px);height:clamp(69px,22cqw,120px)
+}
+.victory-ray{
+  position:absolute;width:100%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#ffc96744,transparent 65%)
+}
+.victory-coin{
+  --coin-size:clamp(39px,12cqw,69px);
+  position:absolute;display:grid;place-items:center;
+  width:var(--coin-size);height:var(--coin-size);border-radius:50%;
+  font-size:clamp(21px,6.6cqw,38px);font-weight:850;line-height:1;
+  background:linear-gradient(145deg,#fff1ad 6%,#ffcf65 38%,#d99735 76%,#edbb56 92%);
+  color:#8d531f;text-shadow:0 1px #ffedb9;
+  border:clamp(2px,.7cqw,4px) solid #f9d783;
+  box-shadow:inset 0 0 0 2px #a96429a3,inset 0 0 0 5px #ffe2a34d,
+    0 4px 0 #8e511f,0 6px 12px #080f1c99
+}
+.coin-center{z-index:2;--coin-size:clamp(48px,15cqw,88px)}
+.coin-left{left:7%;top:32%;transform:rotate(-19deg) scale(.84)}
+.coin-right{right:7%;top:26%;transform:rotate(21deg) scale(.86)}
+.victory-spark{position:absolute;width:clamp(5px,1.5cqw,9px);aspect-ratio:1;background:#ffe8a6;transform:rotate(45deg);box-shadow:0 0 10px #ffd360aa}
+.spark-one{left:8%;top:9%}.spark-two{right:10%;top:2%}
+.spark-three{right:2%;bottom:16%}.spark-four{left:3%;bottom:8%}
+.victory-title{font-size:clamp(21px,6.2cqw,35px);line-height:1.15;letter-spacing:-.02em}
+#victory-amount{color:#ffdc8d;font-size:clamp(20px,5.7cqw,31px);line-height:1.2;font-variant-numeric:tabular-nums}
+#victory-wallet{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;
+  padding-top:clamp(6px,1.7cqw,11px);border-top:1px solid #ffffff1c;
+  color:var(--muted);font-size:clamp(11px,3.2cqw,14px)
+}
+#victory-balance{color:#f5e1b5;font-weight:600;overflow-wrap:anywhere;min-width:0}

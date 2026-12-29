@@ -4,6 +4,7 @@ import { Database } from 'bun:sqlite';
 import { openDatabase } from '../backend/database.js';
 import { createApp } from '../backend/server.js';
 import assert from 'node:assert/strict';
+import {ChessEngine} from '../frontend/public/engine.js';
 
 const db = openDatabase(Database,':memory:');
 const app = createApp(db).listen({hostname:'127.0.0.1',port:0});
@@ -60,14 +61,14 @@ try {
     await nav(key);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
   }
-  let searching=false,game=null;
+  let searching=false,game=null,balance=0;
   await page.route('**/api/**',route=>{
     const {action}=route.request().postDataJSON();
     if(action==='findMatch')searching=true;
     if(action==='cancelSearch')searching=false;
     if(action==='create')game={code:'TEST',w:'Tester',b:null,moves:[]};
     if(action==='cancel')game=null;
-    return route.fulfill({json:{name:'Tester',elo:400,balance:0,searching,game}});
+    return route.fulfill({json:{name:'Tester',elo:400,balance,searching,game}});
   });
   await nav('multiplayer');
   await page.locator('#find-match').waitFor();
@@ -87,6 +88,29 @@ try {
   await page.locator('.profile[data-page="profile"]').click();
   await page.locator('#logout-room').waitFor();
   assert(await page.locator('#room-options').isHidden());
+  // A real-time finished room should show the confirmed reward only once.
+  await nav('multiplayer');
+  game={code:'WINTEST',w:'Tester',b:'Opponent',moves:[],pos:ChessEngine().initial(),startsAt:Date.now()-4000};
+  await page.locator('#resume-room').waitFor();
+  await page.locator('#resume-room').click();
+  await page.locator('#board').waitFor();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  balance=10;game={...game,result:{kind:'resign',winner:'w',rewardAmount:10}};
+  const victory=page.locator('#victory-fx');
+  await victory.waitFor();
+  assert.equal(await page.locator('#victory-amount').textContent(),'+10 Wcoin');
+  assert.equal(await page.locator('#victory-balance').textContent(),'10 Wcoin');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.equal(await victory.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  assert.equal(await victory.evaluate(el=>getComputedStyle(el).animationName),'victory-visibility');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await victory.evaluate(el=>getComputedStyle(el).animationName),'none');
+  await victory.waitFor({state:'hidden',timeout:6000});
+  assert.equal(await page.locator('#reward').textContent(),'+10 Wcoin');
+  await page.locator('#choose-other').click();
+  await page.locator('#resume-room').click();
+  await page.locator('#board').waitFor();
+  assert(await victory.isHidden(),'Reviewing a finished room must not replay the reward');
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();

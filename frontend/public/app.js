@@ -1,3 +1,4 @@
+import { createVictory, isNewOnlineWin } from './victory.js';
 import { attachGrade, assessMove } from './move-grades.js';
 import { createVoices } from './voices.js';
 import { createCoach } from './coach.js';
@@ -18,6 +19,7 @@ const names={multiplayer:tr('Игра онлайн'),sandbox:tr('Редакто�
 const navButtons=document.querySelectorAll('[data-page]');
 const panel=document.querySelector('.page');
 const title=$('page-title'), single=$('singleplayer'), game=$('game'), boardEl=$('board');
+const victory=createVictory($);
 function squareFace(palette,rows){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=rows.length;
  const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -488,6 +490,7 @@ $('free-clear').onclick=()=>edit(Array(64).fill(null));
 $('free-start').onclick=()=>{brush='move';edit(engine.initial().board,null,engine.initial())};
 $('free-flip').onclick=()=>{flipped=!flipped;drawFree(true)};
 function showPage(page, push=true){
+  victory.clear();
   voices.select(null);
   if(push && location.protocol!=='file:' && location.pathname!==pages[page])
     window.history.pushState(null,'',pages[page]);
@@ -781,11 +784,13 @@ async function rewardWin(){
      const res=await send().catch(send);
      if(!res.ok)throw Error();
      data=await res.json();
-     if(!data.reward)throw Error();
+     if(!Number.isSafeInteger(data.reward)||data.reward<=0)throw Error();
    }
    round.paid=true;
    win.reward='+'+data.reward+' Wcoin';
    showBalance(data);
+   if(botRound===round&&result===win&&!online&&!game.hidden&&!document.hidden)
+     victory.show(data.reward,data.balance);
  }catch{win.reward=tr('Не удалось начислить Wcoin')}
  finally{
    round.pending=false;
@@ -793,6 +798,7 @@ async function rewardWin(){
  }
 }
 function startGame(bot,keepColor=false){
+  victory.clear();
   window.scrollTo(0,0);
   if(!online)playerName.textContent=document.querySelector('.username').textContent;
   botRound=online?null:{id:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
@@ -915,7 +921,7 @@ const gameSound=(()=>{
   return play;
 })();
 const voices=createVoices($('voice-toggle'),gameSound.voiceBus,language);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)voices.stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){voices.stop();victory.clear()}});
 function playEffects(before,m){
   if(result&&!online)voices.play(result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win');
   if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
@@ -1271,6 +1277,7 @@ function saveFrame(){
 }
 function goToMove(n){
   if(online||game.hidden||!timeline[n]||n===history.length)return;
+  victory.clear();
   voices.stop();
   cancelBot();
   clearPlan();
@@ -1539,8 +1546,8 @@ function commit(m){
   saveFrame();
   timeline[history.length].grade=training&&before.turn===playerSide
     ?reviewAt(history.length)?.badge:assessMove(engine,before,previousLegal,valid).grade;
-  if(result?.winner===playerSide)rewardWin();
   render();
+  if(result?.winner===playerSide)rewardWin();
   if(queued){commit(queued);return}
   playEffects(before,valid);if(!result&&position.turn!==playerSide)scheduleBot();
 }
@@ -1774,6 +1781,7 @@ function syncMatch(g){
  if(g.result)stopClock();
  resetPlanner();
  const animate=!first&&history.length+1===g.moves.length;
+ const celebrate=isNewOnlineWin(first,result,g.result,playerSide);
  if(g.result?.winner===playerSide&&g.result.rewardAmount)g.result.reward='+'+g.result.rewardAmount+' Wcoin';
  if(g.result?.eloChange){
    const delta=g.result.eloChange[playerSide];
@@ -1788,6 +1796,7 @@ function syncMatch(g){
  $('claim').textContent=tr('Заявить ничью');
  if(first&&!g.moves.length&&!result)startClock((g.localStart||0)-performance.now());
  if(animate)playEffects(previous,lastMove);else if(result||engine.check(position))playEffects();
+ if(celebrate&&!document.hidden)victory.show(g.result.rewardAmount,walletBalance);
  if(queued)commit(queued);
 }
 function requestRoom(action,extra={}){

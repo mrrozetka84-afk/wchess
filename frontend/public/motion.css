@@ -119,3 +119,45 @@
   35%,75% { opacity: 1; transform: scale(1) }
   100% { opacity: .8; transform: scale(.94) }
 }
+
+@media(prefers-reduced-motion:no-preference){
+  #victory-fx{animation:victory-visibility 2800ms ease both}
+  .victory-card{animation:victory-enter 380ms 160ms cubic-bezier(.16,.85,.23,1.15) both}
+  .coin-center{animation:victory-coin-center 650ms 290ms cubic-bezier(.15,.83,.21,1.15) both}
+  .coin-left{animation:victory-coin-left 610ms 430ms cubic-bezier(.18,.75,.23,1.05) both}
+  .coin-right{animation:victory-coin-right 610ms 530ms cubic-bezier(.18,.75,.23,1.05) both}
+  .victory-spark{animation:victory-spark 1000ms 540ms ease-out both}
+  #victory-amount{animation:victory-amount 500ms 630ms cubic-bezier(.16,.8,.2,1.25) both}
+  #victory-wallet{animation:line-in 300ms 1050ms ease-out both}
+}
+@keyframes victory-visibility{
+  0%,4%{opacity:0}
+  13%,83%{opacity:1}
+  100%{opacity:0}
+}
+@keyframes victory-enter{
+  from{opacity:0;transform:translateY(12px) scale(.87)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes victory-coin-center{
+  0%{opacity:0;transform:translateY(26%) rotateY(90deg) scale(.62)}
+  60%{opacity:1;transform:translateY(-13%) rotateY(0deg) scale(1.09)}
+  100%{opacity:1;transform:translateY(0) rotateY(0deg) scale(1)}
+}
+@keyframes victory-coin-left{
+  from{opacity:0;transform:translate(65%,30%) rotate(9deg) scale(.4)}
+  to{opacity:1;transform:translate(0,0) rotate(-19deg) scale(.84)}
+}
+@keyframes victory-coin-right{
+  from{opacity:0;transform:translate(-65%,30%) rotate(-9deg) scale(.4)}
+  to{opacity:1;transform:translate(0,0) rotate(21deg) scale(.86)}
+}
+@keyframes victory-spark{
+  0%{opacity:0;transform:rotate(45deg) scale(.1)}
+  38%{opacity:1;transform:rotate(45deg) scale(1.25)}
+  100%{opacity:.55;transform:rotate(45deg) scale(.7)}
+}
+@keyframes victory-amount{
+  from{opacity:0;transform:translateY(9px) scale(.84)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
