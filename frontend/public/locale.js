@@ -1,5 +1,11 @@
 // English is the default; Russian is the only alternate locale.
 const messages = {
+  "Профиль изменился, открой его заново": "Profile changed, reload it",
+  "Ник должен содержать 3–24 буквы, цифры или подчёркивания": "Username must have 3–24 letters, digits or underscores",
+  "Выбери другой ник": "Choose a different username",
+  "Сначала заверши партию или закрой комнату": "Finish or close your current game before renaming",
+  "Недостаточно Wcoin или оплата не подтверждена": "Not enough Wcoin or payment not confirmed",
+  "Неизвестная аватарка": "Invalid avatar",
   "Магазин": "Shop",
   "Скины фигур": "Piece skins",
   "За каждую победу ты получаешь 10 Wcoin. Купленные скины остаются у тебя.": "Earn 10 Wcoin for each win. Purchased skins are yours to keep.",

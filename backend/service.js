@@ -1,3 +1,5 @@
+import { renameAccount, renameTerms, normalizeName } from './profile.js';
+import { validAvatar } from '../frontend/public/avatars.js';
 import { summarize } from './stats.js';
 import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
@@ -54,13 +56,15 @@ export function service(db, repo, days=30) {
      FROM coin_rewards WHERE owner=?`,name);
    return {...summarize(rows,name,rating(name)),...rewards};
  }
+ const profile=name=>one('SELECT * FROM player_profiles WHERE name=?',name);
  function wallet(owner){
   const earned=one('SELECT COALESCE(SUM(amount),0) AS total FROM coin_rewards WHERE owner=?',owner).total;
   const spent=one('SELECT COALESCE(SUM(amount),0) AS total FROM skin_purchases WHERE owner=?',owner).total;
   const purchased=statement('SELECT skin FROM skin_purchases WHERE owner=?').all(owner).map(r=>r.skin);
   const ownedSkins=skins.filter(s=>s.price===0 || purchased.includes(s.id)).map(s=>s.id);
   const selection=one('SELECT skin FROM skin_selection WHERE owner=?',owner)?.skin;
-  return {elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent,ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
+  const meta=profile(owner);
+  return {avatar:meta?.avatar??0,...renameTerms(meta),elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent-(meta?.rename_spent??0),ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
  }
  // Local bot games supply a move list, never a coin amount.
  function botReward(owner,d){
@@ -143,9 +147,9 @@ export function service(db, repo, days=30) {
   const rows=statement('SELECT * FROM friends WHERE lo=? OR hi=?').all(name,name);
   const friends=rows.map(r=>{
     const user=r.lo===name?r.hi:r.lo;
-    if(!r.accepted)return {user,pending:r.sender===name?'out':'in'};
+    if(!r.accepted)return {user,avatar:profile(user)?.avatar??0,pending:r.sender===name?'out':'in'};
     const g=room(current(user)||'');
-    return {user,elo:rating(user),live:!!g?.b&&!g.result&&g.w!==name&&g.b!==name,
+    return {user,avatar:profile(user)?.avatar??0,elo:rating(user),live:!!g?.b&&!g.result&&g.w!==name&&g.b!==name,
       busy:!!g&&!g.result,challenge:r.expires>now?r.challenger:null};
   });
   return {friends};
@@ -228,6 +232,27 @@ export function service(db, repo, days=30) {
        repo.issue({token:hash(next),name,expires:Date.now()+lifetime*1000});
      });
      cookie('wc',next,lifetime);
+   }
+   if(a==='changeNick'||a==='setAvatar'){
+     if(!name)fail('Войди в аккаунт',401);
+     return transaction(db,()=>{
+       if(d.expectedName!==name)fail('Профиль изменился, открой его заново',409);
+       if(a==='changeNick'){
+         const next=normalizeName(d.nick),meta=profile(name),now=Date.now();
+         if(!next)fail('Ник должен содержать 3–24 буквы, цифры или подчёркивания');
+         if(next===name)fail('Выбери другой ник');
+         if(repo.user(next))fail('Ник занят',409);
+         if(playing(name))fail('Сначала заверши партию или закрой комнату',409);
+         const {renameCost}=renameTerms(meta,now);
+         if(renameCost&&(d.allowPaid!==true||wallet(name).balance<renameCost))fail('Недостаточно Wcoin или оплата не подтверждена',409);
+         renameAccount(db,name,next,meta,renameCost>0,now);
+         name=next;
+       }else{
+         if(!validAvatar(d.avatar))fail('Неизвестная аватарка');
+         run('INSERT INTO player_profiles(name,avatar) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET avatar=excluded.avatar',name,d.avatar);
+       }
+       return {name,guest:visitor,...wallet(name),stats:profileStats(name)};
+     });
    }
    if(a==='buySkin'||a==='equipSkin') {
      const skin=skins.find(s=>s.id===d.skin);
@@ -318,7 +343,7 @@ export function service(db, repo, days=30) {
      save(g);
      }}
      if(g&&g.result&&!g.b)g=null;
-     if(g){g.claim=E.claimable(g.pos,g.keys);delete g.keys;delete g.performance;}
+     if(g){g.claim=E.claimable(g.pos,g.keys);g.avatars={w:profile(g.w)?.avatar??0,b:g.b?profile(g.b)?.avatar??0:0};delete g.keys;delete g.performance;}
      const searching=!!one('SELECT 1 FROM matchmaking WHERE name=? AND expires>?',name,Date.now());
      return ({searching,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
 

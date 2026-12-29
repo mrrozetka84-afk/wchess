@@ -63,14 +63,15 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
   }
   const stats={...summarize([{data:JSON.stringify({w:'Tester',b:'Peer',result:{winner:'w',kind:'mate'}})}],'Tester',400),earned:10,botWins:0};
-  let searching=false,game=null,balance=0;
+  let searching=false,game=null,balance=0,avatar=0;
   await page.route('**/api/**',route=>{
-    const {action,profile}=route.request().postDataJSON();
+    const {action,profile,avatar:selectedAvatar}=route.request().postDataJSON();
+    if(action==='setAvatar')avatar=selectedAvatar;
     if(action==='findMatch')searching=true;
     if(action==='cancelSearch')searching=false;
     if(action==='create')game={code:'TEST',w:'Tester',b:null,moves:[]};
     if(action==='cancel')game=null;
-    return route.fulfill({json:{name:'Tester',elo:400,balance,searching,game,stats:profile?stats:undefined}});
+    return route.fulfill({json:{name:'Tester',elo:400,balance,searching,game,stats:profile?stats:undefined,avatar,nextFreeRename:0}});
   });
   await nav('multiplayer');
   await page.locator('#find-match').waitFor();
@@ -91,6 +92,15 @@ try {
   await page.locator('#logout-room').waitFor();
   assert(await page.locator('#room-options').isHidden());
   await page.locator('#player-stats').waitFor();
+  await page.locator('#avatar-menu summary').click();
+  assert.equal(await page.locator('#avatar-grid button').count(),31);
+  await page.locator('#avatar-grid button').nth(14).click();
+  await page.locator('#profile-message').filter({hasText:'Avatar updated'}).waitFor();
+  assert.equal(await page.locator('.profile .avatar').textContent(),'💎');
+  await page.locator('#nick-menu summary').click();
+  assert.equal(await page.locator('#nick-cost').textContent(),'Free');
+  assert(await page.locator('#new-nick').isVisible());
+  await page.locator('#nick-menu summary').click();
   assert.equal(await page.locator('#stat-rate').textContent(),'100%');
   await page.locator('#stats-side').selectOption('b');
   assert(await page.locator('#stats-empty').isVisible());

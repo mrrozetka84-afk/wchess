@@ -1,3 +1,4 @@
+import { avatars, validAvatar, paintAvatar } from './avatars.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
 import { attachGrade, assessMove } from './move-grades.js';
@@ -84,7 +85,7 @@ const silhouette={
 };
 const pieceImages={};
 let activeSkin=defaultSkin,ownedSkins=new Set(skins.filter(s=>s.price===0).map(s=>s.id));
-let walletReady=false,skinPending=false,inboxPending=false,walletBalance=0;
+let walletReady=false,skinPending=false,inboxPending=false,walletBalance=0,activeAvatar=0;
 const skinButtons=new Map();
 function standardPiece(type,side){
   const white=side==='w',edge=white?'#292933':'#111218',detail=white?'#48474e':'#c0c3ca';
@@ -750,7 +751,11 @@ function showBalance(data){
    $('nav-elo').textContent=$('my-elo').textContent=rating;
    $('nav-elo').hidden=!rating;
  }
- if(label){document.querySelector('.avatar').textContent=label[0].toUpperCase();document.querySelector('.username').textContent=label;}
+ if(label){
+   activeAvatar=validAvatar(data.avatar)?data.avatar:0;
+   paintAvatar(document.querySelector('.avatar'),activeAvatar,label);
+   document.querySelector('.username').textContent=label;
+ }
  if(!Number.isSafeInteger(data.balance))return;
  walletBalance=data.balance;
  if(Array.isArray(data.ownedSkins)){
@@ -810,7 +815,8 @@ function startGame(bot,keepColor=false){
   position=engine.initial();legalMoves=engine.legal(position);selected=-1;lastMove=null;history=[];keys=[engine.key(position)];result=null;pendingPromotion=null;
   panel.hidden=true;single.hidden=true;game.hidden=false;
   const botAvatar=$('bot-avatar');
-  botAvatar.textContent=bot.symbol;
+  paintAvatar(botAvatar,online?(bot.avatarId??0):0,bot.symbol);
+  if(!online)botAvatar.textContent=bot.symbol;
   botAvatar.classList.toggle('has-portrait',!!bot.avatar);
   if(bot.avatar){
     const portrait=document.createElement('img');
@@ -823,7 +829,11 @@ function startGame(bot,keepColor=false){
   $('talk-name').textContent=bot.name;resetTalk();
   voices.select(online?null:bot.voice);
   $('bot-rating').textContent=bot.elo+' ELO';
-  $('player-avatar').replaceChildren(chessPiece('k',playerSide));
+  if(activeAvatar)paintAvatar($('player-avatar'),activeAvatar,playerName.textContent);
+  else {
+    paintAvatar($('player-avatar'),0,playerName.textContent);
+    $('player-avatar').replaceChildren(chessPiece('k',playerSide));
+  }
   $('player-color').textContent=playerSide==='w'?tr('Белые'):tr('Чёрные');
   timeline=[];
   if(!online)saveFrame();
@@ -1537,8 +1547,56 @@ function showStats(stats){
  };
  filter.onchange();
 }
+let profileTerms=null;
+function showProfileSettings(data,action){
+ profileTerms=data;
+ paintAvatar($('profile-avatar'),data.avatar,data.name);
+ const grid=$('avatar-grid');
+ grid.replaceChildren();
+ for(const [id,avatar] of avatars.entries()){
+   const button=document.createElement('button');
+   button.type='button';button.className='avatar-option';
+   const label=avatar[language==='ru'?2:1];
+   button.title=label;button.setAttribute('aria-label',label);
+   button.setAttribute('aria-pressed',String(id===(data.avatar??0)));
+   paintAvatar(button,id,data.name);
+   button.onclick=()=>{
+     if(awaiting||id===(profileTerms?.avatar??0))return;
+     requestRoom('setAvatar',{avatar:id,expectedName:account});
+   };
+   grid.append(button);
+ }
+ const free=Date.now()>=(data.nextFreeRename??0);
+ $('nick-cost').textContent=free?(language==='ru'?'Бесплатно':'Free'):'1000 Wcoin';
+ $('rename-next').textContent=free?
+   (language==='ru'?'Одна бесплатная смена каждые 30 дней.':'One free change every 30 days.'):
+   (language==='ru'?'Следующая бесплатная смена ':'Next free change ')+new Date(data.nextFreeRename).toLocaleDateString(language);
+ if(!free)$('rename-next').textContent+=' · '+(language==='ru'?'Баланс ':'Balance ')+data.balance+' Wcoin';
+ $('rename-submit').disabled=!free&&data.balance<1000;
+ $('rename-submit').textContent=free?(language==='ru'?'Сменить бесплатно':'Change for free'):(language==='ru'?'Сменить за 1000 Wcoin':'Change for 1000 Wcoin');
+ if(action==='changeNick'){
+   $('new-nick').value='';$('nick-menu').open=false;
+   $('profile-message').textContent=language==='ru'?'Ник обновлён':'Username updated';
+ }
+ if(action==='setAvatar'){
+   $('avatar-menu').open=false;
+   $('profile-message').textContent=language==='ru'?'Аватарка обновлена':'Avatar updated';
+ }
+}
+$('rename-form').onsubmit=e=>{
+ e.preventDefault();
+ if(awaiting||!profileTerms)return;
+ const nick=$('new-nick').value.trim().toLowerCase();
+ if(nick===account)return;
+ const paid=Date.now()<(profileTerms.nextFreeRename??0);
+ if(paid&&!confirm(language==='ru'?'Сменить ник за 1000 Wcoin?':'Change username for 1000 Wcoin?'))return;
+ requestRoom('changeNick',{nick,expectedName:account,allowPaid:paid});
+};
 function openLobby(profile=false){
  profileOpen=profile;
+ profileTerms=null;
+ $('avatar-menu').open=$('nick-menu').open=false;
+ $('new-nick').value=$('profile-message').textContent='';
  $('lobby-title').textContent=names[profile?'profile':'multiplayer'];
  $('profile-panel').hidden=!profile;
  $('room-options').hidden=profile;
@@ -1621,6 +1679,7 @@ function displayFriends(data,action){
    if(!group.length)add(list,'p',tr('Введи ник друга выше, чтобы отправить заявку.'));
    for(const r of group){
      const row=add(list,'div','','friend-row'),peer=r.user;
+     paintAvatar(add(row,'span','','avatar friend-avatar'),r.avatar,peer);
      add(row,'strong',peer);
      if(Number.isInteger(r.elo))add(row,'small',r.elo+' Elo','friend-elo');
      function button(text,act,primary=false){
@@ -1669,7 +1728,7 @@ function displayRoom(data,action,extraPeer){
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
  if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
  $('my-name').textContent=account;
- if(profileOpen){showStats(data.stats);return}
+ if(profileOpen){showStats(data.stats);showProfileSettings(data,action);return}
  if(data.offer){variantUI.showOffer(data.offer);return}
  if(action==='join')variantUI.dismiss();
  if(action==='create'||action==='setRules'){variantUI.close();variantUI.dismiss()}
@@ -1705,7 +1764,7 @@ function syncMatch(g){
   savedTraining=training;training=false;online=true;game.classList.add('online');$('lobby').hidden=true;
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
-  startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400},true);
+  startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:400,avatarId:g.avatars?.[engine.opposite(playerSide)]},true);
   $('bot-rating').textContent=tr('Игрок');playerName.textContent=account;heading.textContent=g.variant?(language==='ru'?'Модовая игра':'Custom game')+' · '+g.code:g.matchmade?tr('Игра онлайн'):tr('Комната ')+g.code;
   $('choose-other').textContent=tr('← Лобби');
  }

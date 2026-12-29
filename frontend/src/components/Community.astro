@@ -12,6 +12,22 @@
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong> <strong id="my-elo"></strong></p>
 <div id="profile-panel" hidden>
+  <div class="profile-customize">
+    <details id="avatar-menu">
+      <summary><span id="profile-avatar" class="avatar" aria-hidden="true">G</span><span data-ru="Изменить аватарку">Change avatar</span><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
+      <div id="avatar-grid" role="group" aria-label="Choose avatar" data-ru-aria-label="Выбери аватарку"></div>
+    </details>
+    <details id="nick-menu">
+      <summary><span data-ru="Изменить ник">Change username</span><span id="nick-cost" class="nick-cost"></span><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
+      <form id="rename-form">
+        <label for="new-nick" data-ru="Новый ник">New username</label>
+        <input id="new-nick" required minlength="3" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Username" data-ru-placeholder="Ник"/>
+        <small id="rename-next"></small>
+        <button id="rename-submit" class="action primary" type="submit"><span data-ru="Сохранить">Save</span></button>
+      </form>
+    </details>
+    <small id="profile-message" role="status" aria-live="polite"></small>
+  </div>
   <section id="player-stats" hidden>
     <div class="stats-head">
       <h2 data-ru="Онлайн · классика">Online · Classic</h2>
