@@ -1730,7 +1730,40 @@ function showStats(stats){
  filter.onchange();
 }
 let profileTerms=null;
+function clearAdmin(){
+ $('admin-panel').hidden=true;
+ $('admin-panel').open=false;
+ $('admin-status').textContent=$('admin-balance').textContent='';
+ $('admin-history').replaceChildren();
+}
+function renderAdmin(data,action){
+ if(!data.admin)return clearAdmin();
+ const ru=language==='ru';
+ $('admin-panel').hidden=false;
+ $('admin-balance').textContent=data.balance.toLocaleString(language)+' Wcoin';
+ const disabled={skins:skins.every(s=>ownedSkins.has(s.id)),finishers:finishers.every(f=>ownedFinishers.has(f.id)),rename:!data.renameCost};
+ for(const button of $('admin-panel').querySelectorAll('[data-admin]'))button.disabled=disabled[button.dataset.admin];
+ const history=data.admin.history;
+ $('admin-log').hidden=!history.length;
+ const labels={skins:ru?'Скины':'Skins',finishers:ru?'Добивания':'Finishers',rename:ru?'Бесплатная смена ника':'Free rename'};
+ $('admin-history').replaceChildren(...history.map(({operation,amount,created_at})=>{
+   const row=document.createElement('li'),date=document.createElement('time');
+   row.textContent=operation==='coins'?'+'+amount.toLocaleString(language)+' Wcoin':labels[operation]+(operation==='rename'?'':' +'+amount);
+   date.textContent=new Date(created_at).toLocaleString(language,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+   row.append(date);return row;
+ }));
+ $('admin-status').textContent=action==='adminSelf'?(ru?'Готово':'Done'):'';
+}
+function adminSelf(operation){
+ if(awaiting||!profileOpen||!profileTerms?.admin||account!==profileTerms.name)return;
+ const request=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ $('admin-status').textContent=language==='ru'?'Сохраняю…':'Saving…';
+ requestRoom('adminSelf',{operation,request,expectedName:account,amount:operation==='coins'?$('admin-amount').valueAsNumber:undefined});
+}
+$('admin-form').onsubmit=e=>{e.preventDefault();adminSelf('coins')};
+for(const button of $('admin-panel').querySelectorAll('[data-admin]'))button.onclick=()=>adminSelf(button.dataset.admin);
 function showProfileSettings(data,action){
+ renderAdmin(data,action);
  profileTerms=data;
  paintAvatar($('profile-avatar'),data.avatar,data.name);
  const grid=$('avatar-grid');
@@ -1775,6 +1808,7 @@ $('rename-form').onsubmit=e=>{
  requestRoom('changeNick',{nick,expectedName:account,allowPaid:paid});
 };
 function openLobby(profile=false){
+ clearAdmin();
  profileOpen=profile;
  profileTerms=null;
  $('avatar-menu').open=$('nick-menu').open=false;
@@ -1911,7 +1945,7 @@ function displayRoom(data,action,extraPeer){
  }
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
- if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
+ if(!account){clearAdmin();profileTerms=null;searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
  $('my-name').textContent=account;
  if(profileOpen){showStats(data.stats);showProfileSettings(data,action);return}
  if(data.offer){variantUI.showOffer(data.offer);return}
@@ -1989,6 +2023,10 @@ function requestRoom(action,extra={}){
  const response=await fetch(endpoint(action),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(8000)});
  const data=await response.json();if(generation!==epoch)return;
  if(!response.ok){
+   if(action==='adminSelf'){
+     $('admin-status').textContent=data.error;
+     if(response.status===401||response.status===403)clearAdmin();
+   }
    if(action==='watch'){showPage('friends')}
    if(action==='create'||action==='setRules')$('variant-error').textContent=tr(data.error);
    errorMsg(data.error);return
@@ -1996,7 +2034,10 @@ function requestRoom(action,extra={}){
  if(!['friends','watch','state','matchStatus'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
  if(['login','register','logout'].includes(action))$('pass').value='';
  displayRoom(data,action,extra.peer);
- }catch(e){if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'))}
+ }catch(e){
+   if(generation===epoch&&action==='adminSelf')$('admin-status').textContent=language==='ru'?'Нет подтверждения. Открой профиль заново и проверь журнал.':'Unconfirmed. Reopen profile and check history.';
+   else if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'));
+ }
  finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false;if(action==='findMatch'||action==='cancelSearch'){searchRequested=false;$('find-match').disabled=false;$('cancel-search').disabled=false}}}
  });
 }

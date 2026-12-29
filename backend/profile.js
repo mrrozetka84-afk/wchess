@@ -23,6 +23,7 @@ export function renameAccount(db,oldName,newName,profile,paid,now){
     run('INSERT INTO '+table+'(owner,'+fields+') SELECT ?,'+fields+' FROM '+table+' WHERE owner=?',newName,oldName);
     run('DELETE FROM '+table+' WHERE owner=?',oldName);
   }
+  run('UPDATE admin_accounts SET owner=? WHERE owner=?',newName,oldName);
   run('UPDATE sessions SET name=? WHERE name=?',newName,oldName);
   run('UPDATE coin_rewards SET owner=? WHERE owner=?',newName,oldName);
   run('DELETE FROM matchmaking WHERE name=?',oldName);

@@ -41,6 +41,26 @@
         <button id="rename-submit" class="action primary" type="submit"><span data-ru="Сохранить">Save</span></button>
       </form>
     </details>
+    <details id="admin-panel" hidden>
+      <summary><span data-ru="Админ-панель">Admin panel</span><strong id="admin-balance"></strong><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
+      <div class="admin-body">
+        <form id="admin-form">
+          <label for="admin-amount" data-ru="Начислить себе Wcoin">Add Wcoin to my balance</label>
+          <input id="admin-amount" type="number" min="1" max="100000" step="1" value="1000" required inputmode="numeric"/>
+          <button type="submit" class="action primary" data-ru="Начислить">Add</button>
+        </form>
+        <div class="admin-tools">
+          <button type="button" class="action" data-admin="skins" data-ru="Открыть все скины">Unlock all skins</button>
+          <button type="button" class="action" data-admin="finishers" data-ru="Открыть все добивания">Unlock all finishers</button>
+          <button type="button" class="action" data-admin="rename" data-ru="Вернуть бесплатную смену ника">Restore free rename</button>
+        </div>
+        <small id="admin-status" role="status" aria-live="polite"></small>
+        <section id="admin-log" hidden>
+          <strong data-ru="Мои последние операции">My recent actions</strong>
+          <ol id="admin-history"></ol>
+        </section>
+      </div>
+    </details>
     <small id="profile-message" role="status" aria-live="polite"></small>
   </div>
   <section id="player-stats" hidden>

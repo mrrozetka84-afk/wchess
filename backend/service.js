@@ -28,6 +28,20 @@ export function service(db, repo, days=30) {
  const one = (sql,...args) => statement(sql).get(...args);
  const run = (sql,...args) => statement(sql).run(...args);
  const {room,current} = repo;
+ // Bind existing accounts once, AFTER Turso restore. A missing user leaves
+ // a permanent empty slot so registration cannot claim a privileged name.
+ transaction(db,()=>{
+   for(const [i,name] of ['gracify','mittens'].entries()){
+     run('INSERT OR IGNORE INTO admin_accounts(slot,owner) VALUES(?,(SELECT name FROM users WHERE name=?))',i+1,name);
+   }
+ });
+ const adminSlot=name=>one('SELECT slot FROM admin_accounts WHERE owner=?',name)?.slot;
+ function adminInfo(name){
+   const slot=adminSlot(name);
+   if(!slot)return {};
+   const history=statement('SELECT operation,amount,created_at FROM admin_events WHERE slot=? ORDER BY created_at DESC,rowid DESC LIMIT 5').all(slot);
+   return {admin:{history}};
+ }
  const limits = new Map();
  const SEARCH_LEASE=15000;
  let busy=0;
@@ -52,7 +66,7 @@ export function service(db, repo, days=30) {
      (json_extract(data,'$.w')=? OR json_extract(data,'$.b')=?)
      AND json_extract(data,'$.result') IS NOT NULL AND json_extract(data,'$.b') IS NOT NULL
      AND json_extract(data,'$.variant') IS NULL`).all(name,name);
-   const rewards=one(`SELECT COALESCE(SUM(amount),0) AS earned,
+   const rewards=one(`SELECT COALESCE(SUM(CASE WHEN "match" LIKE 'admin:%' THEN 0 ELSE amount END),0) AS earned,
      COUNT(CASE WHEN "match" LIKE 'bot:%' THEN 1 END) AS botWins
      FROM coin_rewards WHERE owner=?`,name);
    return {...summarize(rows,name,rating(name)),...rewards};
@@ -247,13 +261,52 @@ export function service(db, repo, days=30) {
      transaction(db,()=>{
        if(a==='register') {
          if(!repo.register({name,salt,pw:key.toString('hex')})) fail('Ник занят',409);
-       } else if(!user || !crypto.timingSafeEqual(key, Buffer.from(user.pw,'hex'))) {
+       } else if(!user || repo.user(name)?.salt!==salt || !crypto.timingSafeEqual(key, Buffer.from(user.pw,'hex'))) {
          fail('Неверный ник или пароль',401);
        }
        repo.revoke(token);
        repo.issue({token:hash(next),name,expires:Date.now()+lifetime*1000});
      });
      cookie('wc',next,lifetime);
+   }
+   if(a==='adminSelf'){
+     if(!name)fail('Войди в аккаунт',401);
+     return transaction(db,()=>{
+       const slot=adminSlot(name);
+       if(!slot)fail('Нет прав администратора',403);
+       if(d.expectedName!==name)fail('Профиль изменился, открой его заново',409);
+       const {operation,request}=d;
+       if(typeof request!=='string'||!/^([a-f0-9]{32})$/.test(request))fail('Неверный номер операции');
+       if(!['coins','skins','finishers','rename'].includes(operation))fail('Неизвестная операция');
+       if(operation==='coins'&&(!Number.isSafeInteger(d.amount)||d.amount<1||d.amount>100000))
+         fail('Укажи от 1 до 100 000 Wcoin');
+       const prior=one('SELECT * FROM admin_events WHERE request=?',request);
+       if(prior){
+         if(prior.slot!==slot||prior.operation!==operation||(operation==='coins'&&prior.amount!==d.amount))
+           fail('Номер операции уже занят',409);
+       }else{
+         const now=Date.now();
+         let amount=0,credit=0;
+         if(operation==='coins'){
+           amount=credit=d.amount;
+           if(wallet(name).balance+amount>1000000000)fail('Достигнут лимит баланса');
+         }else if(operation==='rename'){
+           run('UPDATE player_profiles SET free_renamed_at=0 WHERE name=?',name);
+         }else{
+           // Record normal purchase prices and offset only newly granted items.
+           const fx=operation==='finishers';
+           for(const item of fx?finishers:skins){
+             if(!item.price)continue;
+             const result=run('INSERT OR IGNORE INTO skin_purchases(owner,skin,amount,purchased_at) VALUES(?,?,?,?)',
+               name,(fx?'fx:':'')+item.id,item.price,now);
+             if(result.changes){amount++;credit+=item.price}
+           }
+         }
+         if(credit)run('INSERT INTO coin_rewards VALUES(?,?,?)','admin:'+request,name,credit);
+         run('INSERT INTO admin_events VALUES(?,?,?,?,?)',request,slot,operation,amount,now);
+       }
+       return {name,guest:visitor,...wallet(name),stats:profileStats(name),...adminInfo(name)};
+     });
    }
    if(a==='changeNick'||a==='setAvatar'){
      if(!name)fail('Войди в аккаунт',401);
@@ -273,7 +326,7 @@ export function service(db, repo, days=30) {
          if(!validAvatar(d.avatar))fail('Неизвестная аватарка');
          run('INSERT INTO player_profiles(name,avatar) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET avatar=excluded.avatar',name,d.avatar);
        }
-       return {name,guest:visitor,...wallet(name),stats:profileStats(name)};
+       return {name,guest:visitor,...wallet(name),stats:profileStats(name),...adminInfo(name)};
      });
    }
    if(a==='buyFinisher'||a==='equipFinisher'){
@@ -322,7 +375,7 @@ export function service(db, repo, days=30) {
      }
      if(!name){if(a==='state'||a==='friends')return ({guest:visitor,...wallet(visitor)});fail('Войди в аккаунт',401)}
      if(d.profile===true&&['state','login','register'].includes(a))
-       return {name,guest:visitor,...wallet(name),stats:profileStats(name)};
+       return {name,guest:visitor,...wallet(name),stats:profileStats(name),...adminInfo(name)};
      const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d,token):{};
      let g=room(current(name)||'');
      if(a==='findMatch'||a==='matchStatus'||a==='cancelSearch'){

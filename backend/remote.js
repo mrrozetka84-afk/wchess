@@ -3,7 +3,7 @@
 // A new deployment rebuilds its cache from Turso before accepting requests.
 import { openDatabase, transaction } from './database.js';
 
-const tables=['users','sessions','guests','rooms','active','friends','coin_rewards','skin_purchases','skin_selection','finisher_selection','ratings','player_profiles'];
+const tables=['users','sessions','guests','rooms','active','friends','coin_rewards','skin_purchases','skin_selection','finisher_selection','ratings','player_profiles','admin_accounts','admin_events'];
 // Matchmaking leases expire after a few seconds and must not survive restarts.
 const schema=[
   'CREATE TABLE IF NOT EXISTS wchess_revision (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL)',
