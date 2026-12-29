@@ -12,6 +12,42 @@
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong> <strong id="my-elo"></strong></p>
 <div id="profile-panel" hidden>
+  <section id="player-stats" hidden>
+    <div class="stats-head">
+      <h2 data-ru="Онлайн · классика">Online · Classic</h2>
+      <select id="stats-side" aria-label="Piece color" data-ru-aria-label="Цвет фигур">
+        <option value="all" data-ru="Все партии">All games</option>
+        <option value="w" data-ru="Белыми">White</option>
+        <option value="b" data-ru="Чёрными">Black</option>
+      </select>
+    </div>
+    <p id="stats-empty" data-ru="Завершённых партий пока нет.">No finished games yet.</p>
+    <div id="stats-breakdown" aria-live="polite">
+      <div class="stats-summary">
+        <div><strong id="stat-rate"></strong> <span data-ru="побед">win rate</span></div>
+        <div><span data-ru="Партий">Games</span> <b id="stat-games"></b></div>
+      </div>
+      <div class="stats-bar" aria-hidden="true"><i id="bar-wins"></i><i id="bar-draws"></i><i id="bar-losses"></i></div>
+      <div class="stats-grid results-grid">
+      <div><b id="stat-wins">—</b><span data-ru="Победы">Wins</span></div>
+      <div><b id="stat-draws">—</b><span data-ru="Ничьи">Draws</span></div>
+      <div><b id="stat-losses">—</b><span data-ru="Поражения">Losses</span></div>
+      </div>
+      <div class="stats-grid detail-grid">
+      <div><b id="stat-mates">—</b><span data-ru="Победы матом">Checkmate wins</span></div>
+      <div><b id="stat-quality">—</b><span data-ru="Качество ходов">Move quality</span></div>
+      <div><b id="stat-brilliant">—</b><span data-ru="Бриллианты">Brilliant moves</span></div>
+      <div><b id="stat-blunders">—</b><span data-ru="Зевки">Blunders</span></div>
+      </div>
+      <small data-ru="Качество ходов усредняется по партиям с оценкой. Прочерк означает, что данных нет.">Move quality averages games with analysis. A dash means no data.</small>
+    </div>
+    <h3 data-ru="За всё время">All time</h3>
+    <div class="stats-grid">
+      <div><b id="stat-peak">—</b><span data-ru="Пик Elo">Peak Elo</span></div>
+      <div><b id="stat-botWins">—</b><span data-ru="Победы над ботами">Bot wins</span></div>
+      <div><b id="stat-earned">—</b><span data-ru="Заработано Wcoin">Wcoin earned</span></div>
+    </div>
+  </section>
   <p class="elo-info"><span data-ru="Старт — 400 Elo. До 25 очков за партию. Учитываются результат, сила соперника и качество твоих ходов. Боты и модовые игры не влияют на рейтинг.">Start at 400 Elo. Gain or lose up to 25 points based on the result, opponent rating and your move quality. Bots and custom variants are unrated.</span></p>
   <button type="button" class="action primary" data-page="multiplayer"><span data-ru="Играть онлайн">Play online</span></button>
   <button class="action" id="logout-room"><span data-ru="Выйти из аккаунта">Sign out</span></button>

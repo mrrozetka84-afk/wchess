@@ -576,3 +576,33 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   color:var(--muted);font-size:clamp(11px,3.2cqw,14px)
 }
 #victory-balance{color:#f5e1b5;font-weight:600;overflow-wrap:anywhere;min-width:0}
+
+/* Private profile statistics */
+#profile-panel,#player-stats{min-width:0}
+#player-stats{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats-head,.stats-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stats-head h2,#player-stats h3{margin:0;color:var(--ink);font-size:16px;font-weight:650}
+#stats-side{background:var(--raised);border:1px solid #536781;color:var(--ink);padding:8px;border-radius:6px;font:inherit;min-height:40px}
+.stats-summary{margin:14px 0 8px;align-items:baseline}
+#stat-rate{font-size:30px;color:var(--ink);letter-spacing:-.03em}
+#stat-games{color:var(--ink);font-size:16px}
+.stats-bar{display:flex;height:9px;overflow:hidden;border-radius:6px;background:var(--raised)}
+#bar-wins{background:#70d6ab}
+#bar-draws{background:#a4b8cf}
+#bar-losses{background:#f6868e}
+.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;text-align:center;overflow-wrap:anywhere}
+.stats-grid b{display:block;color:var(--ink);font-size:19px}
+#stat-wins{color:#70d6ab}
+#stat-draws{color:#a4b8cf}
+#stat-losses{color:#f6868e}
+#stat-earned{color:#ffdc8d}
+.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 8px}
+.detail-grid>div{background:var(--bg);border-radius:8px;padding:10px}
+#player-stats small{display:block;font-size:12px}
+#player-stats h3{border-top:1px solid var(--rule);padding-top:16px;margin-top:16px}
+#profile-panel #player-stats #stats-empty{margin:18px 0}
+@media(max-width:400px){
+  #lobby #profile-panel{padding:12px}
+  .stats-grid{font-size:12px;gap:5px}
+  .stats-grid b{font-size:17px}
+}

@@ -4,6 +4,7 @@ import { Database } from 'bun:sqlite';
 import { openDatabase } from '../backend/database.js';
 import { createApp } from '../backend/server.js';
 import assert from 'node:assert/strict';
+import {summarize} from '../backend/stats.js';
 import {ChessEngine} from '../frontend/public/engine.js';
 
 const db = openDatabase(Database,':memory:');
@@ -61,14 +62,15 @@ try {
     await nav(key);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
   }
+  const stats={...summarize([{data:JSON.stringify({w:'Tester',b:'Peer',result:{winner:'w',kind:'mate'}})}],'Tester',400),earned:10,botWins:0};
   let searching=false,game=null,balance=0;
   await page.route('**/api/**',route=>{
-    const {action}=route.request().postDataJSON();
+    const {action,profile}=route.request().postDataJSON();
     if(action==='findMatch')searching=true;
     if(action==='cancelSearch')searching=false;
     if(action==='create')game={code:'TEST',w:'Tester',b:null,moves:[]};
     if(action==='cancel')game=null;
-    return route.fulfill({json:{name:'Tester',elo:400,balance,searching,game}});
+    return route.fulfill({json:{name:'Tester',elo:400,balance,searching,game,stats:profile?stats:undefined}});
   });
   await nav('multiplayer');
   await page.locator('#find-match').waitFor();
@@ -88,6 +90,13 @@ try {
   await page.locator('.profile[data-page="profile"]').click();
   await page.locator('#logout-room').waitFor();
   assert(await page.locator('#room-options').isHidden());
+  await page.locator('#player-stats').waitFor();
+  assert.equal(await page.locator('#stat-rate').textContent(),'100%');
+  await page.locator('#stats-side').selectOption('b');
+  assert(await page.locator('#stats-empty').isVisible());
+  await page.locator('#stats-side').selectOption('w');
+  assert.equal(await page.locator('#stat-mates').textContent(),'1');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   // A real-time finished room should show the confirmed reward only once.
   await nav('multiplayer');
   game={code:'WINTEST',w:'Tester',b:'Opponent',moves:[],pos:ChessEngine().initial(),startsAt:Date.now()-4000};

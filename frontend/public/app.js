@@ -1516,6 +1516,27 @@ function stopOnline(){
   online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
  }
 }
+function showStats(stats){
+ const panel=$('player-stats');
+ panel.hidden=!stats;
+ if(!stats)return;
+ const put=(key,value)=>$('stat-'+key).textContent=value;
+ for(const key of ['peak','earned','botWins'])put(key,stats[key]);
+ const filter=$('stats-side');
+ filter.value='all';
+ filter.onchange=()=>{
+   const group=stats[filter.value];
+   const percent=n=>group.games?100*n/group.games:0;
+   for(const key of ['games','wins','draws','losses','mates'])put(key,group[key]);
+   for(const key of ['brilliant','blunders'])put(key,group.annotated?group[key]:'—');
+   put('quality',group.quality==null?'—':group.quality+'%');
+   put('rate',group.games?Number(percent(group.wins).toFixed(1)).toLocaleString(language)+'%':'—');
+   for(const key of ['wins','draws','losses'])$('bar-'+key).style.width=percent(group[key])+'%';
+   $('stats-empty').hidden=group.games>0;
+   $('stats-breakdown').hidden=!group.games;
+ };
+ filter.onchange();
+}
 function openLobby(profile=false){
  profileOpen=profile;
  $('lobby-title').textContent=names[profile?'profile':'multiplayer'];
@@ -1648,7 +1669,7 @@ function displayRoom(data,action,extraPeer){
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
  if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
  $('my-name').textContent=account;
- if(profileOpen)return;
+ if(profileOpen){showStats(data.stats);return}
  if(data.offer){variantUI.showOffer(data.offer);return}
  if(action==='join')variantUI.dismiss();
  if(action==='create'||action==='setRules'){variantUI.close();variantUI.dismiss()}
@@ -1714,7 +1735,7 @@ function syncMatch(g){
  if(queued)commit(queued);
 }
 function requestRoom(action,extra={}){
- const generation=epoch,body=JSON.stringify({...extra,action,code:action==='join'?extra.code:room?.code,ply:room?.moves.length});
+ const generation=epoch,body=JSON.stringify({...extra,action,profile:profileOpen||undefined,code:action==='join'?extra.code:room?.code,ply:room?.moves.length});
  if(awaiting&&action==='state')return;
  awaiting=true;
  queue=queue.then(async()=>{

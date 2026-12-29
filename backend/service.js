@@ -1,3 +1,4 @@
+import { summarize } from './stats.js';
 import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
 import { ChessEngine } from '../frontend/public/engine.js';
@@ -42,6 +43,16 @@ export function service(db, repo, days=30) {
  }
  function rating(name){
    return one('SELECT elo FROM ratings WHERE name=?',name)?.elo??initialElo;
+ }
+ function profileStats(name){
+   const rows=statement(`SELECT data FROM rooms WHERE
+     (json_extract(data,'$.w')=? OR json_extract(data,'$.b')=?)
+     AND json_extract(data,'$.result') IS NOT NULL AND json_extract(data,'$.b') IS NOT NULL
+     AND json_extract(data,'$.variant') IS NULL`).all(name,name);
+   const rewards=one(`SELECT COALESCE(SUM(amount),0) AS earned,
+     COUNT(CASE WHEN "match" LIKE 'bot:%' THEN 1 END) AS botWins
+     FROM coin_rewards WHERE owner=?`,name);
+   return {...summarize(rows,name,rating(name)),...rewards};
  }
  function wallet(owner){
   const earned=one('SELECT COALESCE(SUM(amount),0) AS total FROM coin_rewards WHERE owner=?',owner).total;
@@ -245,6 +256,8 @@ export function service(db, repo, days=30) {
        return ({name,guest:visitor,count,...wallet(name||visitor)});
      }
      if(!name){if(a==='state'||a==='friends')return ({guest:visitor,...wallet(visitor)});fail('Войди в аккаунт',401)}
+     if(d.profile===true&&['state','login','register'].includes(a))
+       return {name,guest:visitor,...wallet(name),stats:profileStats(name)};
      const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d,token):{};
      let g=room(current(name)||'');
      if(a==='findMatch'||a==='matchStatus'||a==='cancelSearch'){
