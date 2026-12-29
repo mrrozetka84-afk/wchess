@@ -1,49 +1,17 @@
+import { assessMove } from '../frontend/public/move-grades.js';
 export const initialElo=400;
 const limit=25;
 
-// Fast two-ply estimate from the mover's perspective. Extend exchanges
-// through one legal recapture. Do not equate every capture with a free piece.
-function evaluateMove(E,pos,m){
-  const next=E.make(pos,m), replies=E.legal(next);
-  if(!replies.length)return E.check(next)?100000:0;
-  if(E.insufficient(next)||next.half>=150)return 0;
-  let worst=Infinity;
-  for(const reply of replies){
-    const after=E.make(next,reply);
-    const capture=reply.ep||next.board[reply.to];
-    let score=E.evaluate(after);
-    if(capture||E.check(after)){
-      const responses=E.legal(after);
-      if(!responses.length){
-        if(E.check(after))return -100000;
-        score=0;
-      }else if(E.insufficient(after)||after.half>=150)score=0;
-      else if(capture){
-        for(const back of responses){
-          if(back.to!==reply.to)continue;
-          const end=E.make(after,back);
-          score=Math.max(score,E.insufficient(end)?0:-E.evaluate(end));
-        }
-      }
-    }else if(after.half>=150)score=0;
-    worst=Math.min(worst,score);
-  }
-  return worst;
-}
-
 // Called once per accepted server move, never using a client-provided score.
 export function recordMove(E,game,legal,played){
-  if(game.variant||legal.length<2)return;
+  if(game.variant)return;
   const pos=game.pos;
+  const {loss,grade}=assessMove(E,pos,legal,played);
+  game.grades??=[];
+  game.grades[game.moves?.length??0]=grade;
+  if(legal.length<2)return;
   const stats=game.performance??={};
   const side=stats[pos.turn]??={sum:0,count:0,blunders:0};
-  let best=-Infinity,actual;
-  for(const move of legal){
-    const value=evaluateMove(E,pos,move);
-    best=Math.max(best,value);
-    if(move===played)actual=value;
-  }
-  const loss=best-actual;
   // Ignore tiny positional differences. Large mistakes count more heavily.
   side.sum+=Math.exp(-Math.max(0,loss-20)/125);
   side.count++;

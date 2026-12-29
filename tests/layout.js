@@ -48,12 +48,45 @@ try {
   await page.locator('#board .square').nth(52).tap();
   await page.locator('#board .square').nth(36).tap();
   await page.locator('#history').getByText('e4',{exact:true}).first().waitFor();
+  await page.locator('#history .move-grade').first().waitFor();
+  await page.locator('#board .move-grade').waitFor();
+  await page.locator('#move-first').click();
+  assert.equal(await page.locator('#board .move-grade').count(),0);
+  await page.locator('#move-end').click();
+  await page.locator('#board .move-grade').waitFor();
   await page.locator('#choose-other').click();
   for(const key of ['friends','shop','multiplayer','singleplayer']){
     await page.setViewportSize({width:320,height:568});
     await nav(key);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
   }
+  let searching=false,game=null;
+  await page.route('**/api/**',route=>{
+    const {action}=route.request().postDataJSON();
+    if(action==='findMatch')searching=true;
+    if(action==='cancelSearch')searching=false;
+    if(action==='create')game={code:'TEST',w:'Tester',b:null,moves:[]};
+    if(action==='cancel')game=null;
+    return route.fulfill({json:{name:'Tester',elo:400,balance:0,searching,game}});
+  });
+  await nav('multiplayer');
+  await page.locator('#find-match').waitFor();
+  assert(await page.locator('#join-code').isHidden());
+  await page.locator('#find-match').click();
+  await page.locator('#cancel-search').waitFor();
+  assert(await page.locator('#play-friends').isHidden());
+  await page.locator('#cancel-search').click();
+  await page.locator('#new-room summary').click();
+  await page.locator('#join-code').waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('#create-room').click();
+  await page.locator('#waiting').waitFor();
+  assert(await page.locator('#find-match').isHidden());
+  await page.locator('#cancel-room').click();
+  await page.locator('#find-match').waitFor();
+  await page.locator('.profile[data-page="profile"]').click();
+  await page.locator('#logout-room').waitFor();
+  assert(await page.locator('#room-options').isHidden());
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();

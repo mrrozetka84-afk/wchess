@@ -1,3 +1,4 @@
+import { checkingMateLine, classifyMove } from './move-grades.js';
 // Scores are from the mover's point of view. Never substitute a bot's random
 // game move for its recommendation, even on the lowest difficulty.
 export function createCoach(E) {
@@ -35,6 +36,8 @@ export function createCoach(E) {
     const next=E.make(pos,m), replies=E.legal(next);
     if(!replies.length) return {m,score:E.check(next)?mate:0,draw:!E.check(next)};
     if(E.insufficient(next)||next.half>=150) return {m,score:0,draw:true};
+    const forced=checkingMateLine(E,pos,m,next,replies);
+    if(forced)return {m,score:mate-3,...forced};
     let score=Infinity,reply=null,continuation=null,follow=null;
     for(const r of replies) {
       const after=E.make(next,r);
@@ -164,6 +167,9 @@ export function createCoach(E) {
     const describe=item=>{
       const {m,score}=item, after=E.make(pos,m), to=E.square(m.to);
       const target=captured(pos,m), type=pos.board[m.from].toLowerCase();
+      if(item.score===mate-3&&item.continuation)return (item.brilliant?say('Жертва с шахом. ','A checking sacrifice. '):'')+
+        say('После любого ответа — мат. Например, ','Every reply allows mate. For example, ')+
+        E.notation(after,item.reply)+' '+E.notation(E.make(after,item.reply),item.continuation)+'.';
       if(score===mate)return say('Мат! Нет ни одного способа снять шах.','Checkmate! There is no legal answer to the check.');
       if(item.draw)return say('Позиция сразу приводит к ничьей.','The position immediately ends in a draw.');
       if(m.castle)return say('Король уходит из центра, а ладья выходит в игру.','Your king leaves the center and your rook comes into play.');
@@ -193,7 +199,8 @@ export function createCoach(E) {
       return paths.length?say('С '+to+' у фигуры есть пути на ','From '+to+' your piece can reach ')+paths.slice(0,3).join(', ')+'.':
         say('С '+to+' у фигуры пока нет свободного хода.','On '+to+' this piece has no free move yet.');
     };
-    const grade=actual.score===mate?say('Мат','Checkmate'):loss===0?say('Мой выбор','My pick'):
+    const badge=classifyMove(actual.score,best.score,lesson.ranked.length,actual.brilliant);
+    const grade=badge==='brilliant'?say('Бриллиант','Brilliant'):badge==='forced'?say('Единственный ход','Only move'):actual.score===mate?say('Мат','Checkmate'):loss===0?say('Мой выбор','My pick'):
       loss<45?say('Хороший ход','Good move'):loss<110?say('Неточность','Inaccuracy'):
       loss<250?say('Ошибка','Mistake'):say('Зевок','Blunder');
     const line=item=>{
@@ -217,7 +224,7 @@ export function createCoach(E) {
     else if(r&&loss>=45&&captured(after,r)){
       text+=say(' Я могу забрать ',' I can take ')+piece(captured(after,r))+say(' ходом ',' with ')+E.notation(after,r)+'.';
       if(actual.continuation&&elo>=1200)text+=say(' У тебя есть ответ ',' You can reply with ')+E.notation(E.make(after,r),actual.continuation)+'.';
-    } else if(r&&elo>=1200&&actual.score!==-mate)text+=say(' Я бы ответил ',' My reply would be ')+E.notation(after,r)+'.';
+    } else if(r&&elo>=1200&&actual.score!==-mate&&actual.score!==mate-3)text+=say(' Я бы ответил ',' My reply would be ')+E.notation(after,r)+'.';
     if(elo>=800&&Math.abs(actual.score)!==mate&&(captured(pos,move)||move.promo||move.castle)&&E.check(after))
       text+=say(' Это ещё и шах.',' This also gives check.');
     if(loss>=25){
@@ -227,7 +234,7 @@ export function createCoach(E) {
     }
     if(elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
     if(elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
-    return {grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
+    return {badge,grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
       text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
   }
   return {analyse,feedback,checkArrows};

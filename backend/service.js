@@ -114,7 +114,7 @@ export function service(db, repo, days=30) {
       if(!result&&offset===moves.length&&d.match===code&&d.since===offset)
         return {watch:{code,unchanged:true}};
       return {watch:{w,b,pos,last,code,ply:moves.length,result,offset,
-        moves:moves.slice(offset),variant:offset?undefined:variant}};
+        moves:moves.slice(offset),grades:game.grades?.slice(offset),variant:offset?undefined:variant}};
     }
     if(a==='challenge'){
       if(playing(peer)||playing(name))fail('Сначала завершите текущую партию или закройте комнату');

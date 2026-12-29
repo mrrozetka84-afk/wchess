@@ -1,3 +1,4 @@
+import { attachGrade, assessMove } from './move-grades.js';
 import { createVoices } from './voices.js';
 import { createCoach } from './coach.js';
 import { createSpectator } from './spectator.js';
@@ -272,6 +273,7 @@ function refreshLesson(){
   lesson=!result&&position.turn===playerSide?analyse(position,legalMoves):null;
   const n=reviewPly(), tip=lesson?.best?.m;
   report=reviewAt(n);
+  if(report)timeline[n].grade=report.badge;
   if(position.turn===playerSide&&!result)currentThreats=coach.checkArrows(position,language);
   const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
   $('coach').hidden=!report&&!tip;
@@ -327,8 +329,9 @@ function positionReading(){
   const points=Math.round(score/10)/10;
   const side=score>0?tr('белых'):tr('чёрных');
   const percent=mate?(score>0?99:1):50+47*Math.tanh(points/6);
-  const value=mate?'M1':(points>0?'+':'')+points.toFixed(1);
-  const detail=mate?tr('Мат в один ход у ')+side:points===0?tr('Равная позиция'):tr('Перевес ')+side+' · '+Math.abs(points).toFixed(1)+tr(' в пешках');
+  const mateIn=Math.max(1,Math.ceil((100000-Math.abs(score))/2));
+  const value=mate?'M'+mateIn:(points>0?'+':'')+points.toFixed(1);
+  const detail=mate?(mateIn===1?tr('Мат в один ход у '):language==='ru'?'Мат в два хода у ':'Mate in two for ')+side:points===0?tr('Равная позиция'):tr('Перевес ')+side+' · '+Math.abs(points).toFixed(1)+tr(' в пешках');
   const reading={percent,value,detail};evalCache={fingerprint,reading};return reading;
 }
 function showEvaluation(){if(online){$('evaluation').hidden=true;return}
@@ -493,7 +496,6 @@ function showPage(page, push=true){
   clearPlan();moveSending=false;
   showcase(page==='home');
   stopOnline();
-  if(page==='profile')page='multiplayer';
   cancelBot();
   game.hidden=true;
   single.hidden=page!=='singleplayer';
@@ -502,7 +504,7 @@ function showPage(page, push=true){
   if(page==='shop')checkInbox();
   $('sandbox').hidden=page!=='sandbox';
   if(page==='sandbox'){origin=-1;dragging=null;drawFree(true)}
-  if(page==='multiplayer'){panel.hidden=true;openLobby()}
+  if(page==='multiplayer'||page==='profile'){panel.hidden=true;openLobby(page==='profile')}
   if(page==='friends')openFriends();
   title.textContent=names[page]||'';
   navButtons.forEach(button=>{
@@ -1221,6 +1223,8 @@ function renderBoard(){
     if(p)button.append(chessPiece(p.toLowerCase(),engine.color(p)));
     if(view%8===0){const coord=document.createElement('span');coord.className='coord rank';coord.textContent=String(8-r);button.append(coord);}
     if(view>=56){const coord=document.createElement('span');coord.className='coord file';coord.textContent='abcdefgh'[c];button.append(coord);}
+    if(i===lastMove?.to&&p&&selected<0&&!pendingPromotion)
+      attachGrade(button,gradeAt(history.length),language);
     button.addEventListener('click',()=>clickSquare(i));children.push(button);
   }
   boardEl.replaceChildren(...children);
@@ -1258,8 +1262,11 @@ $('claim').onclick=()=>{if(online){requestRoom('claim');return}
   result={kind:'draw',reason};selected=-1;report=null;saveFrame();render();playEffects();
 };
 let timeline=[];
+function gradeAt(n){
+  return online?room?.grades?.[n-1]:timeline[n]?.grade;
+}
 function saveFrame(){
-  timeline[history.length]={position,lastMove,result,san:history.at(-1),key:keys.at(-1),
+  timeline[history.length]={position,lastMove,result,grade:timeline[history.length]?.grade,san:history.at(-1),key:keys.at(-1),
     chatter:chatter.slice(),said:new Map(said),lastEvent,endingSeen};
 }
 function goToMove(n){
@@ -1454,6 +1461,7 @@ function renderHistory(){
         if(n===j)move.setAttribute('aria-current','true');
         if(j>n)move.className='future';
       }
+      attachGrade(move,gradeAt(j),language);
       row.append(move);
     }
     rows.push(row);
@@ -1514,7 +1522,7 @@ function commit(m){
   const valid=legalMoves.find(x=>x.from===m.from&&x.to===m.to&&x.promo===m.promo);
   if(!valid)return;
   resetPlanner();
-  const before=position,previous=lastMove;
+  const before=position,previous=lastMove,previousLegal=legalMoves;
   const san=engine.notation(position,valid,legalMoves);
   hintPosition=null;
   timeline.length=history.length+1;
@@ -1529,6 +1537,8 @@ function commit(m){
   react(before,valid,previous);
   const queued=resolvePlan();
   saveFrame();
+  timeline[history.length].grade=training&&before.turn===playerSide
+    ?reviewAt(history.length)?.badge:assessMove(engine,before,previousLegal,valid).grade;
   if(result?.winner===playerSide)rewardWin();
   render();
   if(queued){commit(queued);return}
@@ -1564,13 +1574,14 @@ $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');retur
   clearPlan();cancelBot();result={kind:'resign',winner:engine.opposite(playerSide)};selected=-1;pendingPromotion=null;saveFrame();render();playEffects();
 });
 
-let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
+let profileOpen=false,online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 const spectator=createSpectator(engine,$,chessPiece,moves=>tr(openingName(moves)),language);
 let watching='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;
 function stopOnline(){
+ profileOpen=false;
  variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
  if(searching||searchRequested){
    // Serialize cancellation after any pending find request; ignore the old page response.
@@ -1584,10 +1595,19 @@ function stopOnline(){
   online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
  }
 }
-function openLobby(){
+function openLobby(profile=false){
+ profileOpen=profile;
+ $('lobby-title').textContent=names[profile?'profile':'multiplayer'];
+ $('profile-panel').hidden=!profile;
+ $('room-options').hidden=profile;
+ $('auth-box').hidden=$('account-box').hidden=true;
+ $('new-room').open=false;
+ $('copy-status').textContent='';
  $('lobby').hidden=false;
  if(location.protocol==='file:'){errorMsg(tr('Для сетевой игры открой сайт через сервер Wchess.'));return}
- requestRoom('state');poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom(searching?'matchStatus':'state')},1100);
+ requestRoom('state');
+ if(profile)return;
+ poll=setInterval(()=>{if(!awaiting&&!document.hidden)requestRoom(searching?'matchStatus':'state')},1100);
 }
 function openFriends(){
  if(location.protocol==='file:'){errorMsg(tr('Друзья доступны через сервер Wchess.'));return}
@@ -1662,7 +1682,13 @@ function displayFriends(data,action){
      add(row,'strong',peer);
      if(Number.isInteger(r.elo))add(row,'small',r.elo+' Elo','friend-elo');
      function button(text,act,primary=false){
-       add(row,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
+       let target=row;
+       if(act==='unlink'&&!kind){
+         target=add(row,'details','','friend-more');
+         const summary=add(target,'summary','•••');
+         summary.setAttribute('aria-label',(language==='ru'?'Ещё действия · ':'More actions · ')+peer);
+       }
+       add(target,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
          if(act==='watch'){
            if(watching)return;
            watching=peer;spectator.reset();
@@ -1700,6 +1726,8 @@ function displayRoom(data,action,extraPeer){
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
  if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
+ $('my-name').textContent=account;
+ if(profileOpen)return;
  if(data.offer){variantUI.showOffer(data.offer);return}
  if(action==='join')variantUI.dismiss();
  if(action==='create'||action==='setRules'){variantUI.close();variantUI.dismiss()}
@@ -1712,10 +1740,12 @@ function displayRoom(data,action,extraPeer){
  $('find-match').disabled=false;
  $('match-search').hidden=!searching;
  $('cancel-search').disabled=false;
- $('my-name').textContent=account;
  $('edit-room-rules').hidden=!g||!!g.b||g.result||g.w!==account;
  $('waiting').hidden=!g||!!g.b;$('room-id').textContent=g?.code||'';
- $('new-room').hidden=active||searching;
+ $('play-friends').hidden=active||searching;
+ if(active||searching)$('new-room').open=false;
+ if(g?.code!==old?.code)$('copy-status').textContent='';
+ $('resume-room').classList.toggle('primary',!g?.result);
  $('resume-room').hidden=!g?.b||searching;
  $('resume-room').textContent=g?.result?tr('Посмотреть результат'):tr('Продолжить партию');
  if(!g?.b)return;
@@ -1791,7 +1821,24 @@ const variantUI=createVariantUI(chessPiece,(variant,editing)=>requestRoom(editin
 $('custom-room').onclick=()=>variantUI.open();
 $('edit-room-rules').onclick=()=>{if(room&&!room.b)variantUI.open(room.variant,true)};
 $('create-room').onclick=()=>requestRoom('create');
-$('join-room').onclick=()=>requestRoom('join',{code:$('join-code').value});
+$('join-form').onsubmit=e=>{
+ e.preventDefault();
+ const code=$('join-code').value.trim().toUpperCase();
+ if(code)requestRoom('join',{code});
+ else {$('join-code').value='';$('join-code').reportValidity()}
+};
+$('copy-code').onclick=async()=>{
+ const el=$('room-id'),code=el.textContent;
+ if(!code)return;
+ try{
+   await navigator.clipboard.writeText(code);
+   if(el.textContent===code)$('copy-status').textContent=language==='ru'?'Код скопирован':'Copied';
+ }catch{
+   const range=document.createRange(),selection=window.getSelection();
+   range.selectNodeContents(el);selection.removeAllRanges();selection.addRange(range);
+   $('copy-status').textContent=language==='ru'?'Скопируй выделенный код':'Copy the selected code';
+ }
+};
 $('cancel-room').onclick=()=>requestRoom('cancel');
 $('logout-room').onclick=()=>requestRoom('logout');
 $('resume-room').onclick=()=>{if(room?.b)syncMatch(room)};

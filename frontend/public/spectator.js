@@ -1,3 +1,4 @@
+import { attachGrade } from './move-grades.js';
 import { variantPosition } from './variants.js';
 import { animateMove } from './motion.js';
 
@@ -20,9 +21,9 @@ export function watchTimeline(E) {
       if(!p)continue;
       const legal=E.legal(p);
       const m=legal.find(x=>E.notation(p,x,legal)===san);
-      if(m)frames[moves.length]={pos:E.make(p,m),last:m};
+      if(m)frames[moves.length]={pos:E.make(p,m),last:m,grade:v.grades?.[moves.length-1-v.offset]};
     }
-    frames[v.ply]={pos:v.pos,last:v.last};
+    frames[v.ply]={pos:v.pos,last:v.last,grade:frames[v.ply]?.grade};
     game=v;
     if(follow||!frames[cursor])cursor=v.ply;
     return true;
@@ -68,6 +69,7 @@ export function createSpectator(E,$,piece,opening,lang){
           cell.append(piece(p.toLowerCase(),E.color(p)));
           if(check&&p.toLowerCase()==='k'&&E.color(p)===pos.turn)cell.classList.add('checked');
         }
+        if(p&&last?.to===i)attachGrade(cell,line.frames[n].grade,lang);
         return cell;
       }));
       if(lastCode===v.code&&drawn>=0&&Math.abs(n-drawn)===1)
@@ -82,6 +84,7 @@ export function createSpectator(E,$,piece,opening,lang){
       }
       const button=document.createElement('button');
       button.textContent=line.moves[i];button.disabled=!line.frames[i+1];
+      attachGrade(button,line.frames[i+1]?.grade,lang);
       button.onclick=()=>jump(i+1);list.append(button);buttons.push(button);
     }
     buttons.forEach((b,i)=>b.toggleAttribute('aria-current',i+1===n));

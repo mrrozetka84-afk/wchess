@@ -19,7 +19,7 @@ button:not(.square){transition:background .15s,color .15s,transform .15s}
 button:not(.square):active:enabled{transform:scale(.97)}
 button:disabled{opacity:.48;cursor:default}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-svg:not(#plan-layer):not(#coach-layer){width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg:not(#plan-layer):not(#coach-layer):where(:not(.grade-icon)){width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sidebar,.brand,.profile,.navigation,.nav-button,.quick-play button,.caption,.game-top,.mode-switch{display:flex;align-items:center}
 .sidebar{background:var(--panel);height:var(--head);gap:clamp(18px,4vw,76px);justify-content:space-between;padding:0 max(var(--pad),calc((100vw - 1300px)/2));border-bottom:1px solid var(--rule)}
 .brand{gap:10px;font-size:23px;font-weight:750;letter-spacing:-1px}
@@ -128,7 +128,7 @@ svg:not(#plan-layer):not(#coach-layer){width:21px;height:21px;fill:none;stroke:c
 #free-help{color:var(--muted)}
 input,#social input{display:block;width:100%;font-size:16px;background:var(--bg);border:1px solid #495d76;padding:12px;border-radius:6px}
 #lobby input{margin:6px 0 18px}
-#lobby form,#room-options,.skin-card{background:var(--panel);border:1px solid var(--rule);padding:clamp(16px,3vw,26px);border-radius:9px;margin:18px 0}
+#lobby #auth-box,#profile-panel,#room-options,.skin-card{background:var(--panel);border:1px solid var(--rule);padding:clamp(16px,3vw,26px);border-radius:9px;margin:18px 0}
 #lobby button:not(.variant-panel button){margin:5px 5px 2px 0}
 #lobby p{margin-block:12px;overflow-wrap:anywhere}
 #room-id{color:var(--accent);user-select:all;letter-spacing:1px}
@@ -257,7 +257,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 .language-select{font:inherit;font-size:12px;font-weight:600;color:inherit;background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:7px 3px;min-height:32px;cursor:pointer}
 @media(max-width:900px){.language-select{min-height:40px}.account-controls{gap:6px;justify-content:flex-end}}
 
-.matchmaking{margin:12px 0 18px;padding:14px 0 18px;border-bottom:1px solid var(--rule)}
+.matchmaking{margin:0}
 #match-search-status{margin:0 0 10px;color:var(--muted)}
 
 /* Custom room setup and practice board share the same 8 × 8 grid. */
@@ -412,7 +412,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #watch-opening:not(:empty){margin-top:14px}
 #watch-history{position:relative;display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;
   align-items:center;max-height:min(34dvh,310px);overflow:auto;scrollbar-width:thin;margin-top:12px}
-#watch-history span{font-size:12px;color:var(--muted);padding-right:3px}
+#watch-history>span{font-size:12px;color:var(--muted);padding-right:3px}
 #watch-history button{min-width:0;padding:5px 2px;overflow-wrap:anywhere}
 @media(max-width:680px) and (orientation:portrait){
   .watch-layout{grid-template-columns:1fr;gap:10px}
@@ -466,3 +466,64 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #my-elo{margin-left:8px}
 #account-box .elo-info{font-size:13px;color:var(--muted);margin:6px 0 16px}
 @media(max-width:520px){.profile-label{display:none}}
+
+/* Move annotations stay anchored to the destination on either side. */
+.move-grade{
+  display:inline-grid;place-items:center;vertical-align:middle;pointer-events:none;
+  width:17px;height:17px;margin-inline-start:5px;border-radius:50%;
+  color:#fff;box-shadow:0 0 0 1px #ffffff42;flex:none
+}
+.move-grade .grade-icon{display:block;width:85%;height:85%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+:is(#board,#watch-board) .square>.move-grade{
+  position:absolute;right:2%;top:2%;z-index:3;width:35%;height:35%;margin:0;
+  box-shadow:0 0 0 1px #ffffffcc,0 2px 4px #10203566
+}
+.history-row{grid-template-columns:28px repeat(2,minmax(0,1fr));column-gap:5px}
+.history-row>*{min-width:0;overflow-wrap:anywhere}
+.history-row .future .move-grade{opacity:.68}
+#watch-history .move-grade{width:15px;height:15px;margin-inline-start:3px}
+
+/* Online lobby */
+#lobby #room-options button,#lobby #profile-panel button{margin:0}
+#room-options,#profile-panel{display:grid;gap:14px}
+#lobby #account-box>p{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;color:var(--muted)}
+#my-name{color:var(--ink);min-width:0}
+#my-elo{color:var(--accent);margin-inline-start:auto;font-size:14px}
+#account-box #profile-panel p{margin:0}
+#logout-room{background:none;color:var(--muted)}
+#logout-room:hover{color:#ffb5a8;background:var(--raised)}
+#find-match,#resume-room{width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
+#find-match,#resume-room.primary{min-height:54px;font-size:17px;font-weight:650}
+#resume-room:not(.primary){order:3;background:transparent;color:var(--muted);min-height:36px}
+#resume-room:not(.primary):hover{background:var(--raised);color:var(--ink)}
+#match-search,#waiting{text-align:center}
+#match-search-status:before{content:'';display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:50%;margin-right:9px}
+#room-id{display:block;font:700 26px/1.5 monospace;letter-spacing:3px;margin:6px auto}
+#copy-status{display:block;margin-top:6px;color:var(--accent)}
+#cancel-room{color:var(--muted);background:none}
+#play-friends{border-top:1px solid var(--rule);padding-top:6px}
+.friends-link,#new-room summary{
+  display:flex;align-items:center;width:100%;gap:12px;min-height:48px;
+  padding:10px;border-radius:6px;font-size:15px;cursor:pointer;list-style:none
+}
+#new-room summary::-webkit-details-marker{display:none}
+.friends-link svg,#new-room summary svg{color:var(--accent)}
+.friends-link svg:last-child,#new-room summary svg:last-child{margin-inline-start:auto;color:var(--muted)}
+#new-room[open] summary svg:last-child{transform:rotate(180deg)}
+.friends-link:hover,#new-room summary:hover{background:var(--raised)}
+#lobby #join-form,.room-create{display:flex;gap:8px;margin-top:10px}
+#lobby #join-code{margin:0;min-width:0;flex:1}
+.room-create .action{flex:1;padding-inline:6px}
+#custom-room{background:transparent;color:var(--accent);border:1px solid var(--rule)}
+@media(max-width:420px){
+  #lobby #room-options{padding:14px}
+  .friends-link,#new-room summary{padding-inline:6px;gap:8px}
+  .history-row button{padding-inline:3px}
+}
+
+.friend-row strong{overflow-wrap:anywhere}
+.friend-more summary{cursor:pointer;list-style:none;padding:9px 10px;color:var(--muted);letter-spacing:2px;border-radius:6px}
+.friend-more summary::-webkit-details-marker{display:none}
+.friend-more summary:hover,.friend-more[open] summary{background:var(--panel)}
+.friend-more[open]{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.friend-more .action{color:#ffb5a8;background:var(--panel)}
