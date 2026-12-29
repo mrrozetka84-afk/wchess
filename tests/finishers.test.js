@@ -34,6 +34,22 @@ test('Last Soul splits the board sprite and leaves no king after the burst',()=>
   }
 });
 
+test('Bone Tribunal fires three staggered beams and clears the king after the last hit',()=>{
+  let beams=0,draws=0;
+  const c=new Proxy({globalAlpha:1,createRadialGradient:()=>({addColorStop(){}}),
+    drawImage(){draws++},
+    fillRect(x,y,w){if(this.fillStyle==='#fff'&&w>200)beams++}
+  },{get:(target,key)=>target[key]??(()=>{})});
+  for(let i=0;i<64;i++){
+    for(const [t,count,visible] of [[.28,0,1],[.39,1,1],[.51,2,1],[.65,3,0],[.85,0,0]]){
+      beams=draws=0;
+      paintFinisher(c,'bones',t,i%8*100+50,(i>>3)*100+50,{naturalWidth:80,complete:true});
+      expect(beams).toBe(count);
+      expect(draws).toBe(visible);
+    }
+  }
+});
+
 test('Finishers share the wallet but not the skin slot, and only the winner sets the effect',async()=>{
   const db=openDatabase(Database,':memory:');
   try{

@@ -7,6 +7,15 @@ function ease(t,a,b){const x=phase(t,a,b);return x*x*(3-2*x)}
 const tau=Math.PI*2;
 const mix=(x,y,k)=>x+(y-x)*k;
 
+const salvo=[.33,.455,.58];
+// Pick three distinct firing lanes, always facing inward from the far edges.
+function battery(x,y,poster){
+  if(poster)return [[137,269],[663,269],[400,596]];
+  const u=x<400?680:120,v=y<400?680:120;
+  const inset=a=>Math.min(680,Math.max(120,a));
+  return [[u,inset(y)],[inset(x),v],[u,v]];
+}
+
 // Coordinates use an 800-unit board. The moving king is only a drawing.
 export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
   const at=(x,y,scale,angle,draw)=>{
@@ -52,7 +61,7 @@ export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
   }
   const cover=ease(t,0,.17),release=1-ease(t,.83,1);
   c.globalAlpha*=release;
-  const dim=id==='paw' ? .24 : id==='bones' ? .98 : id==='light' ? .19 : .78;
+  const dim=id==='paw' ? .24 : id==='bones' ? .83 : id==='light' ? .19 : .78;
   if(id!=='soul')fade(cover*dim,()=>box(0,0,800,800,'#060915'));
   if(id==='soul'){
     // Cut both halves and the falling fragments from the actual board image.
@@ -150,42 +159,60 @@ export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
     fade(impact*tail,()=>glow(x,y,134,'#fffacd'));
     if(impact)scatter(x,y,phase(t,.5,.85),['#ffe276','#fffce4'],16,123);
   }else if(id==='bones'){
-    const enter=ease(t,.05,.29),fall=ease(t,.63,.74);
-    // Letterbox closes around the condemned king, then the bars rise in sequence.
-    const bars=ease(t,.02,.22);
-    box(0,0,800,72*bars,'#030307');box(0,800-72*bars,800,72*bars,'#030307');
-    const X=mix(x,400,enter),Y=mix(y,447,enter);
-    glow(400,360,360,'#473a7355');
-    const bone=(x,y,len,r,w=12)=>at(x,y,1,r,()=>{
-      box(-w/2,-len/2,w,len,'#f3f0e2');
-      for(const d of [-1,1])for(const s of [-1,1])oval(w*.46*s,d*len/2,w*.68,w*.68,'#f3f0e2');
-    });
-    fade(enter,()=>{
-      for(let i=-2;i<=2;i++){
-        const h=140-Math.abs(i)*34;
-        box(400+i*132-46,0,92,h,'#201e36');
-        line([354+i*132,h,400+i*132,h+45,446+i*132,h],'#201e36',0,true);
-        bone(400+i*132,h-14,50,Math.PI/4,8);bone(400+i*132,h-14,50,-Math.PI/4,8);
-      }
-      for(let i=0;i<4;i++)box(125-i*26,573+i*25,550+i*52,11,'#484465');
+    const ivory='#fffdf2',shade='#aec4d5',ink='#080e1a',ice='#6ceaff';
+    const impact=ease(t,.595,.64);
+    const gun=(open,power)=>{
+      // Twin hinged tusks around a hexagonal bore, with a rook crest.
+      const plate=(points,color)=>line(points,color,0,true);
+      plate([-67,-27,-47,-30,-49,-13,-37,-11,-36,-29,-22,-32,-22,32,-36,29,-37,11,-49,13,-47,30,-67,27,-57,0],shade);
+      plate([-51,-15,-31,-42,1,-37,23,-23,18,0,23,23,1,37,-31,42,-51,15],ivory);
+      plate([-33,0,-12,-15,14,-13,28,0,14,13,-12,15],ink);
       for(const side of [-1,1]){
-        for(let i=0;i<4;i++){
-          const up=ease(t,.19+i*.045,.34+i*.045);
-          bone(400+side*(318-i*53),440+(1-up)*490,215-35*i,0,15);
-        }
-        bone(400+side*(228-170*fall),376,327,side*(-.54+fall*1.28),26);
+        c.save();c.scale(1,side);
+        plate([-41,14,-27,34,8,24,-8,12],ink);
+        plate([-26,20,-21,28,-9,22,-14,17],power>.1?ice:shade);
+        plate([-31,39,-6,32,14,21,6,36,-24,45],shade);
+        at(5,20,1,-.28+open*.82,()=>{
+          plate([-9,-8,40,-9,59,2,43,9,10,9,-7,4],ivory);
+          plate([5,-8,10,-16,15,-8,22,-8,28,-19,33,-8],ivory);
+          plate([0,5,39,2,59,2,43,9,10,9],shade);
+        });
+        c.restore();
       }
-      const blade=205+257*fall-48*Math.sin(Math.PI*phase(t,.48,.63));
-      line([335,blade-97,465,blade-97,465,blade-18,400,blade+33,335,blade-18],'#e8e5f4',0,true);
-      line([335,blade-18,400,blade+33,465,blade-18,400,blade+10],'#9c91bc',0,true);
-      box(323,blade-107,154,14,'#ffc564');
+      plate([-32,0,-20,-7,-13,0,-20,7],ice);
+      fade(power,()=>{
+        glow(26,0,42,'#57dfffcc');
+        oval(25,0,8+power*7,8+power*7,'#ffffff');
+      });
+    };
+    fade(cover,()=>glow(x,y,108,'#65bbff6b'));
+    fade(1-impact,()=>crown(x,y));
+    const shots=battery(x,y,poster).map(([u,v],n)=>{
+      const fire=salvo[n],age=t-fire;
+      const enter=ease(age,-.31,-.17),leave=ease(t,.78,.9);
+      const power=ease(age,-.14,-.01)*(1-ease(t,.7,.8));
+      const recoil=18*ease(age,0,.022)*(1-ease(age,.022,.13));
+      const angle=Math.atan2(y-v,x-u);
+      const range=Math.hypot(y-v,x-u)+recoil+144*(1-enter+leave);
+      const X=x-Math.cos(angle)*range,Y=y-Math.sin(angle)*range;
+      const beam=ease(age,0,.018)*(1-ease(t,.675+n*.022,.755+n*.022));
+      return {X,Y,angle,range,beam,power,age,alpha:enter*(1-leave)};
     });
-    fade(1-fall,()=>crown(X,Y,1+enter*.68));
-    if(!poster)fade(ease(t,.25,.35)*(1-ease(t,.64,.73)),()=>{
-      c.textAlign='center';c.font='bold 30px monospace';c.fillStyle='#ffda91';
-      c.fillText(globalThis.document?.documentElement?.lang==='ru'?'ПРИГОВОР  •  МАТ':'VERDICT  •  CHECKMATE',400,697);
-    });
-    if(fall)scatter(400,446,phase(t,.68,.95),['#f7f0da','#cf536d','#b0a2dd'],48);
+    // Paint the beams behind every weapon so crossings do not hide the jaws.
+    for(const {X,Y,angle,range,beam,age} of shots){
+      if(!beam)continue;
+      at(X,Y,1,angle,()=>{
+        const end=mix(28,range+66,ease(age,0,.021));
+        const width=beam*(1+.34*(1-ease(age,.022,.075)));
+        for(const [w,color] of [[74,'#59caff37'],[54,'#88edff99'],[42,'#e1fdff'],[33,'#fff']])
+          box(22,-w*width/2,end-22,w*width,color);
+      });
+    }
+    for(const {X,Y,angle,power,age,alpha} of shots){
+      fade(alpha,()=>at(X,Y,1,angle,()=>gun(ease(age,-.095,-.005)*(1-ease(t,.75,.84)),power)));
+    }
+    fade(impact*(1-ease(t,.65,.79)),()=>glow(x,y,149,'#edffff'));
+    if(impact)scatter(x,y,phase(t,.61,.92),[ivory,ice,shade],36,240);
   }
   c.restore();
 }
@@ -227,8 +254,15 @@ function score(id,bus){
     note(94,1.609,.92,.19,'sine',49);
     [659.25,880,1318.51,1760].forEach((f,i)=>note(f,1.66+.084*i,1.3-i*.09,.046,'sine'));
   }else{
-    [0,.67,1.3,1.65,2.25].forEach((s,i)=>note(i%2?174:110,s,.35,.23,'triangle',60));
-    note(440,2.88,.5,.13,'triangle',52);note(88,3.3,1.1,.26,'triangle',36);
+    const duration=finisherById('bones').ms/1000;
+    salvo.forEach((when,n)=>{
+      const start=when*duration;
+      note(140+n*40,start-.53,.51,.085,'triangle',885+n*130);
+      note(950,start,.22,.072,'sawtooth',105);
+      note(237-n*30,start,.72,.16,'triangle',51);
+      note(92,start+.035,.54,.12,'sine',39);
+    });
+    note(120,duration*.605,1.05,.17,'triangle',32);
   }
   return ()=>{for(const n of nodes)try{n.stop()}catch{}};
 }
