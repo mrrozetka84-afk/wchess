@@ -103,17 +103,51 @@ export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
     const rise=ease(t,.03,.43),fall=phase(t,.6,.94),gap=ease(t,.56,.77);
     const Y=450-65*rise+fall*fall*230;
     glow(400,Y,330,'#d9b73748');
-    const rows=['....gggggg....','...gYYYYYYg...','...gYyyyyYg...','...gGEEGEEg...','...gGEEGEEg...','...gYYggYYg...','gg..ggyygg..gg','gYgggYGGYgggYg','.gYYyGEEGyYYg.','..gggYGGYggg..','....gYYYYg....','....gYyyYg....','....gYggYg....','....gg..gg....'];
-    const palette={g:'#ae702d',Y:'#ffdb65',y:'#fff3ae',G:'#384737',E:'#55e9a1'};
-    fade(rise*(1-fall),()=>{for(const side of [-1,1]){
-      at(400+side*gap*142,Y+side*gap*22,(poster?1.24:1)*(.72+.28*rise),side*gap*.62,()=>{
-        rows.forEach((row,j)=>[...row].forEach((v,i)=>{
-          if(v==='.'||(i<([7,7,6,7,8,7,6,7,8,7,7,6,7,7][j])?-1:1)!==side)return;
-          box((i-7)*18,(j-7)*18,18.3,18.3,palette[v]);
-        }));
-        if(t>.47&&t<.61)line([0,-126,-18,-81,18,-54,-18,-9,18,18,-18,68,0,126],'#3b2420',6*ease(t,.47,.56));
+    // Each row follows the supplied pixel reference, including its stepped wings.
+    const rows=[
+      '....brrrrb....',
+      '...rggggggr...',
+      '...bgWWphgb...',
+      '...bdchpcdb...',
+      '...bWeccWeb...',
+      '...bEshhEsb...',
+      '...bdchhcdb...',
+      'bbbbrcggcrbbbb',
+      'bpcbhcccccbcpb',
+      '.bbbgWhggcbbb.',
+      '...bpccccdb...',
+      '...brrrrrrb...',
+      '....bdccdb....',
+      '....bdccdb....',
+      '.....bbbb.....'
+    ];
+    const palette={
+      b:'#804415',r:'#99551e',d:'#b77536',c:'#d69a58',
+      g:'#eed282',p:'#f8e79b',h:'#fff6bf',W:'#fffef2',
+      e:'#51ed84',E:'#27e77e',s:'#00ad4d'
+    };
+    // Trace the same stair-step seam that divides the pixels into two pieces.
+    const seam=[7,7,6,7,7,8,7,6,7,8,7,7,6,7,7];
+    const scale=(poster?1.24:1)*(.72+.28*rise);
+    fade(rise*(1-fall),()=>{
+      for(const side of [-1,1]){
+        at(400+side*gap*142,Y+side*gap*22,scale,side*gap*.62,()=>{
+          rows.forEach((row,j)=>[...row].forEach((v,i)=>{
+            if(v==='.'||(i<seam[j]?-1:1)!==side)return;
+            box((i-7)*18,(j-7.5)*18,18.3,18.3,palette[v]);
+          }));
+        });
+      }
+      const crack=ease(t,.47,.56)*(1-ease(t,.56,.59));
+      if(crack>0)at(400,Y,scale,0,()=>{
+        const path=[0,-135];
+        seam.forEach((cut,j)=>{
+          const u=(cut-7)*18,v=(j-7.5)*18;
+          path.push(u,v,u,v+18);
+        });
+        line(path,'#472411',4*crack);
       });
-    }});
+    });
     for(let i=0;i<22;i++)fade(rise*(1-fall),()=>box(400+Math.sin(i*5)*225,400+Math.cos(i*3)*183-50*Math.min(t,.43),8,8,i%2?'#eabb4b':'#67edb7'));
     if(fall)scatter(400,Y,fall,['#fed564','#66e8a9','#99622f']);
   }else if(id==='paw'){
