@@ -688,3 +688,19 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #admin-history{list-style:none;padding:0;margin:6px 0 0}
 #admin-history li{display:flex;justify-content:space-between;align-items:baseline;gap:4px;flex-wrap:wrap;padding:4px 0}
 #admin-history time{font-variant-numeric:tabular-nums;color:var(--muted)}
+
+#profile-tabs[hidden],#profile-settings[hidden],#player-stats[hidden],#stats-history[hidden],#player-stats small[hidden]{display:none}
+#lobby #profile-tabs button{margin:0;min-height:42px}
+#profile-tabs{margin:12px 0;background:var(--bg);border:1px solid var(--rule)}
+.stats-favorite{margin:12px 0 6px;padding:13px 15px;display:grid;gap:4px;background:var(--bg);border-left:3px solid #80baf4;border-radius:6px}
+.stats-favorite strong{font-size:17px;color:var(--ink);overflow-wrap:anywhere}
+.opening-list-head,.capture-title,#stats-openings li{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.opening-list-head{margin:18px 0 8px;flex-wrap:wrap}
+#stats-openings{list-style:none;padding:0;margin:0 0 9px;display:grid;gap:6px}
+#stats-openings li{padding:10px;border-radius:5px;color:var(--ink);background:linear-gradient(to right,#456c944d var(--share),var(--bg) var(--share));overflow-wrap:anywhere}
+#stats-openings b{white-space:nowrap}
+.capture-title strong{color:#a7d6ff}
+#stats-captures{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0}
+#stats-captures>div{display:grid;justify-items:center;gap:4px;padding:9px 0;border-radius:7px;background:var(--bg);font-size:clamp(10px,2.7vw,13px)}
+#stats-captures img.piece{position:static;display:block;width:min(34px,80%);height:34px;object-fit:contain;transform:none}
+#stats-captures b{font-size:17px;color:var(--ink);overflow-wrap:anywhere;max-width:100%}

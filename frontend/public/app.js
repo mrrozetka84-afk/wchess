@@ -1708,9 +1708,47 @@ function stopOnline(){
   online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
  }
 }
+function selectStats(open){
+ $('profile-main-tab').setAttribute('aria-pressed',String(!open));
+ $('profile-stats-tab').setAttribute('aria-pressed',String(open));
+ $('profile-settings').hidden=open;
+ $('player-stats').hidden=!open;
+ $('skin-preference').hidden=$('fx-preference').hidden=open||!profileOpen;
+}
+$('profile-main-tab').onclick=()=>selectStats(false);
+$('profile-stats-tab').onclick=()=>selectStats(true);
+function showHistory(group,put){
+ $('stats-history').hidden=!group.history;
+ if(!group.history)return;
+ const ru=language==='ru';
+ for(const key of ['turns','longest','checks','castles','promotions','enPassant','taken','history'])
+   put(key,group[key].toLocaleString(language));
+ put('average',(group.turns/group.history).toLocaleString(language,{maximumFractionDigits:1}));
+ const gambit=group.gambit;
+ put('gambit',gambit?tr(gambit.title):(ru?'Пока нет':'None yet'));
+ put('gambit-record',gambit?(ru?'Партий — ':'Games — ')+gambit.games+(ru?' · Побед — ':' · Wins — ')+gambit.wins:'');
+ const list=$('stats-openings');
+ list.replaceChildren();
+ for(const entry of group.openings){
+   const row=document.createElement('li'),label=document.createElement('span'),count=document.createElement('b');
+   label.textContent=tr(entry.title);
+   count.textContent=entry.games+' · '+entry.wins;
+   row.style.setProperty('--share',100*entry.games/group.history+'%');
+   row.append(label,count);list.append(row);
+ }
+ if(!list.children.length)list.textContent=ru?'Дебюты пока не распознаны':'No openings identified yet';
+ $('stats-unknown').hidden=!group.unknown;
+ const pieces=$('stats-captures');
+ pieces.replaceChildren();
+ for(const [type,russian,english] of [['p','Пешки','Pawns'],['n','Кони','Knights'],['b','Слоны','Bishops'],['r','Ладьи','Rooks'],['q','Ферзи','Queens']]){
+   const item=document.createElement('div'),label=document.createElement('span'),count=document.createElement('b');
+   label.textContent=ru?russian:english;count.textContent=group.captures[type].toLocaleString(language);
+   item.append(chessPiece(type,'w'),count,label);pieces.append(item);
+ }
+}
 function showStats(stats){
- const panel=$('player-stats');
- panel.hidden=!stats;
+ $('profile-tabs').hidden=!stats;
+ selectStats(!!stats&&$('profile-stats-tab').getAttribute('aria-pressed')==='true');
  if(!stats)return;
  const put=(key,value)=>$('stat-'+key).textContent=value;
  for(const key of ['peak','earned','botWins'])put(key,stats[key]);
@@ -1718,6 +1756,7 @@ function showStats(stats){
  filter.value='all';
  filter.onchange=()=>{
    const group=stats[filter.value];
+   showHistory(group,put);
    const percent=n=>group.games?100*n/group.games:0;
    for(const key of ['games','wins','draws','losses','mates'])put(key,group[key]);
    for(const key of ['brilliant','blunders'])put(key,group.annotated?group[key]:'—');
@@ -1810,6 +1849,8 @@ $('rename-form').onsubmit=e=>{
 function openLobby(profile=false){
  clearAdmin();
  profileOpen=profile;
+ $('profile-tabs').hidden=true;
+ selectStats(false);
  profileTerms=null;
  $('avatar-menu').open=$('nick-menu').open=false;
  $('new-nick').value=$('profile-message').textContent='';
@@ -1945,7 +1986,7 @@ function displayRoom(data,action,extraPeer){
  }
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
- if(!account){clearAdmin();profileTerms=null;searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
+ if(!account){$('profile-tabs').hidden=true;selectStats(false);clearAdmin();profileTerms=null;searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
  $('my-name').textContent=account;
  if(profileOpen){showStats(data.stats);showProfileSettings(data,action);return}
  if(data.offer){variantUI.showOffer(data.offer);return}

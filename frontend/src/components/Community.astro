@@ -17,6 +17,10 @@
 </section>
 <div id="online-error" role="status" hidden></div>
 <section id="lobby" hidden><h1 class="section-heading"><span id="lobby-title"></span></h1>
+<div id="profile-tabs" class="shop-tabs" hidden>
+  <button type="button" id="profile-main-tab" aria-pressed="true" aria-controls="profile-settings"><span data-ru="Профиль">Profile</span></button>
+  <button type="button" id="profile-stats-tab" aria-pressed="false" aria-controls="player-stats"><span data-ru="Статистика">Statistics</span></button>
+</div>
 <label id="skin-preference" hidden><input id="show-skins" type="checkbox" checked />
   <span data-ru="Показывать скины фигур">Show piece skins</span>
 </label>
@@ -27,7 +31,7 @@
 <button class="action primary" value="login"><span data-ru="Войти">Sign in</span></button><button class="action" value="register"><span data-ru="Регистрация">Register</span></button></form>
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong> <strong id="my-elo"></strong></p>
 <div id="profile-panel" hidden>
-  <div class="profile-customize">
+  <div class="profile-customize" id="profile-settings">
     <details id="avatar-menu">
       <summary><span id="profile-avatar" class="avatar" aria-hidden="true">G</span><span data-ru="Изменить аватарку">Change avatar</span><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
       <div id="avatar-grid" role="group" aria-label="Choose avatar" data-ru-aria-label="Выбери аватарку"></div>
@@ -91,6 +95,32 @@
       <div><b id="stat-blunders">—</b><span data-ru="Зевки">Blunders</span></div>
       </div>
       <small data-ru="Качество ходов усредняется по партиям с оценкой. Прочерк означает, что данных нет.">Move quality averages games with analysis. A dash means no data.</small>
+    </div>
+    <div id="stats-history" hidden>
+      <h3 data-ru="Дебюты">Openings</h3>
+      <div class="stats-favorite">
+        <span data-ru="Самый частый гамбит">Most frequent gambit</span>
+        <strong id="stat-gambit"></strong>
+        <span id="stat-gambit-record"></span>
+      </div>
+      <small data-ru="Учитываются только гамбиты, которые ты предлагал.">Only gambits you offered count.</small>
+      <div class="opening-list-head"><b data-ru="Частые дебюты">Top openings</b><span data-ru="Партии · Победы">Games · Wins</span></div>
+      <ol id="stats-openings"></ol>
+      <small data-ru="Для каждой партии берём самый длинный известный вариант по порядку ходов.">Each game uses the longest known opening sequence.</small>
+      <h3 class="capture-title"><span data-ru="Взятые фигуры">Pieces captured</span><strong id="stat-taken"></strong></h3>
+      <div id="stats-captures"></div>
+      <small id="stats-unknown" hidden data-ru="Для части взятий тип фигуры неизвестен. Они включены только в общее число.">Some captures have no piece type and count only toward the total.</small>
+      <h3 data-ru="Твои ходы">Your moves</h3>
+      <div class="stats-grid detail-grid">
+        <div><b id="stat-turns"></b><span data-ru="Всего ходов">Total moves</span></div>
+        <div><b id="stat-average"></b><span data-ru="За партию">Per game</span></div>
+        <div><b id="stat-longest"></b><span data-ru="Максимум за партию">Most in a game</span></div>
+        <div><b id="stat-checks"></b><span data-ru="Шахи, включая маты">Checks including mates</span></div>
+        <div><b id="stat-castles"></b><span data-ru="Рокировки">Castles</span></div>
+        <div><b id="stat-promotions"></b><span data-ru="Превращения пешек">Promotions</span></div>
+        <div><b id="stat-enPassant"></b><span data-ru="Взятия на проходе">En passant captures</span></div>
+        <div><b id="stat-history"></b><span data-ru="Партий с записью ходов">Games with moves</span></div>
+      </div>
     </div>
     <h3 data-ru="За всё время">All time</h3>
     <div class="stats-grid">
