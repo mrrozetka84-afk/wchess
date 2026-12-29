@@ -610,7 +610,7 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 /* Profile customization */
 .preset-avatar{
   background:var(--avatar-color) url('/avatar-atlas.png') var(--avatar-x) var(--avatar-y)/600% 500% no-repeat!important;
-  color:#fff;overflow:hidden
+  color:#fff;overflow:hidden;image-rendering:pixelated
 }
 .profile-customize{border-bottom:1px solid var(--rule);padding-bottom:10px}
 .profile-customize details+details{border-top:1px solid var(--rule)}
