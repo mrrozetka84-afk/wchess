@@ -1,0 +1,120 @@
+// Scores are from the mover's point of view. Never substitute a bot's random
+// game move for its recommendation, even on the lowest difficulty.
+export function createCoach(E) {
+  const cache = new Map(), mate = 100000;
+  const captured = (p,m) => m.ep ? 'p' : p.board[m.to]?.toLowerCase();
+  const same = (a,b) => a.from===b.from && a.to===b.to && a.promo===b.promo;
+
+  function scoreMove(pos,m) {
+    const next=E.make(pos,m), replies=E.legal(next);
+    if(!replies.length) return {m,score:E.check(next)?mate:0,draw:!E.check(next)};
+    if(E.insufficient(next)||next.half>=150) return {m,score:0,draw:true};
+    let score=Infinity,reply=null,continuation=null;
+    for(const r of replies) {
+      const after=E.make(next,r);
+      let value=E.evaluate(after), recapture=null;
+      // Extend tactical lines through an immediate recapture so that a
+      // defended piece isn't automatically counted as lost.
+      const takes=captured(next,r);
+      if(E.check(after)||takes) {
+        const responses=E.legal(after);
+        if(!responses.length) value=E.check(after)?-mate:0;
+        else if(E.insufficient(after)||after.half>=150) value=0;
+        else if(takes) for(const back of responses) {
+          if(back.to!==r.to) continue;
+          const end=E.make(after,back);
+          const gain=E.insufficient(end)?0:-E.evaluate(end);
+          if(gain>value){value=gain;recapture=back}
+        }
+      } else if(after.half>=150) value=0;
+      if(value<score){score=value;reply=r;continuation=recapture}
+      if(score===-mate) break;
+    }
+    return {m,score,reply,continuation};
+  }
+
+  function analyse(pos,moves=E.legal(pos)) {
+    const key=E.key(pos)+' '+pos.half;
+    if(cache.has(key)) return {pos,...cache.get(key)};
+    const ranked=moves.map(m=>scoreMove(pos,m)).sort((a,b)=>b.score-a.score);
+    const analysis={ranked,best:ranked[0]};
+    if(cache.size>=64)cache.delete(cache.keys().next().value);
+    cache.set(key,analysis);
+    return {pos,...analysis};
+  }
+
+  function feedback(pos,move,lesson,elo,lang) {
+    const actual=lesson.ranked.find(item=>same(item.m,move));
+    if(!actual) return null;
+    const {best}=lesson, loss=best.score-actual.score;
+    const say=(ru,en)=>lang==='ru'?ru:en;
+    const piece=t=>say(
+      {p:'пешку',n:'коня',b:'слона',r:'ладью',q:'ферзя',k:'короля'}[t],
+      {p:'the pawn',n:'the knight',b:'the bishop',r:'the rook',q:'the queen',k:'the king'}[t]);
+    const route=m=>E.square(m.from)+' → '+E.square(m.to);
+    const label=m=>elo<800&&!m.castle&&!m.promo?route(m):E.notation(pos,m);
+    const describe=item=>{
+      const {m,score}=item, after=E.make(pos,m), to=E.square(m.to);
+      const target=captured(pos,m), type=pos.board[m.from].toLowerCase();
+      if(score===mate)return say('Мат! Нет ни одного способа снять шах.','Checkmate! There is no legal answer to the check.');
+      if(item.draw)return say('Позиция сразу приводит к ничьей.','The position immediately ends in a draw.');
+      if(m.castle)return say('Король уходит из центра, а ладья выходит в игру.','Your king leaves the center and your rook comes into play.');
+      if(m.promo)return say('На '+to+' ты превращаешь пешку в '+piece(m.promo)+'.','Your pawn promotes on '+to+' ('+m.promo.toUpperCase()+').');
+      if(target)return say('Ты забираешь '+piece(target)+(m.ep?' на проходе':' на '+to)+'.','You take '+piece(target)+(m.ep?' en passant':' on '+to)+'.');
+      if(E.check(after))return say('Шах с '+to+' вынуждает меня защитить короля.','Check from '+to+' forces me to protect my king.');
+      if(E.check(pos))return say('Так ты снимаешь шах.','That gets you out of check.');
+      // Only name targets that the moved piece can legally take on its next turn.
+      const own={...after,turn:pos.turn,ep:-1};
+      const targets=E.legal(own).filter(x=>x.from===m.to&&own.board[x.to])
+        .sort((a,b)=>E.values[captured(own,b)]-E.values[captured(own,a)]);
+      if(targets.length){
+        const x=targets[0],victim=piece(captured(own,x));
+        return say('С '+to+' ты атакуешь '+victim+' на '+E.square(x.to)+'.','From '+to+' you attack '+victim+' on '+E.square(x.to)+'.');
+      }
+      if([27,28,35,36].includes(m.to))return say('Ты занимаешь '+to+' в центре доски.','You occupy the central square '+to+'.');
+      if(type==='n'||type==='b'){
+        const center=E.legal(own).filter(x=>x.from===m.to&&[27,28,35,36].includes(x.to)).map(x=>E.square(x.to));
+        if(center.length)return say('С '+to+' ты контролируешь поля в центре — ','From '+to+' you control the center — ')+center.join(', ')+'.';
+        if((m.from>>3)===(pos.turn==='w'?7:0))return say('Ты выводишь '+piece(type)+' с последнего ряда на '+to+'.','You develop '+piece(type)+' to '+to+'.');
+      }
+      if(type==='p'){
+        const squares=[-1,1].filter(dx=>(m.to%8+dx)>=0&&(m.to%8+dx)<8).map(dx=>E.square(m.to+dx+(pos.turn==='w'?-8:8)));
+        return say('Теперь пешка бьёт по диагонали — ','Your pawn now covers ')+squares.join(', ')+'.';
+      }
+      const paths=E.legal(own).filter(x=>x.from===m.to).map(x=>E.square(x.to));
+      return paths.length?say('С '+to+' у фигуры есть пути на ','From '+to+' your piece can reach ')+paths.slice(0,3).join(', ')+'.':
+        say('С '+to+' у фигуры пока нет свободного хода.','On '+to+' this piece has no free move yet.');
+    };
+    const grade=actual.score===mate?say('Мат','Checkmate'):loss===0?say('Мой выбор','My pick'):
+      loss<45?say('Хороший ход','Good move'):loss<110?say('Неточность','Inaccuracy'):
+      loss<250?say('Ошибка','Mistake'):say('Зевок','Blunder');
+    const line=item=>{
+      const moves=[E.notation(pos,item.m)];
+      if(item.reply){
+        const n=E.make(pos,item.m);
+        moves.push(E.notation(n,item.reply));
+        if(item.continuation)moves.push(E.notation(E.make(n,item.reply),item.continuation));
+      }
+      return moves.join('  ');
+    };
+    let text=describe(actual),alternative='',variation='';
+    const after=E.make(pos,move),r=actual.reply;
+    if(actual.score===-mate)text=say('Я могу сразу поставить мат — ','I can mate immediately with ')+E.notation(after,r)+'.';
+    else if(r&&loss>=45&&captured(after,r)){
+      text+=say(' Я могу забрать ',' I can take ')+piece(captured(after,r))+say(' ходом ',' with ')+E.notation(after,r)+'.';
+      if(actual.continuation&&elo>=1200)text+=say(' У тебя есть ответ ',' You can reply with ')+E.notation(E.make(after,r),actual.continuation)+'.';
+    } else if(r&&elo>=1200&&actual.score!==-mate)text+=say(' Я бы ответил ',' My reply would be ')+E.notation(after,r)+'.';
+    if(elo>=800&&Math.abs(actual.score)!==mate&&(captured(pos,move)||move.promo||move.castle)&&E.check(after))
+      text+=say(' Это ещё и шах.',' This also gives check.');
+    if(loss>=25){
+      alternative=say('Я бы сыграл ','I would play ')+label(best.m)+'. '+describe(best);
+      if(best.score!==-mate&&actual.score===-mate) alternative+=say(' Так у меня нет мата в один ход.',' This stops my mate in one.');
+      if(elo>=1600&&loss<mate/2)alternative+=say(' Выигрыш в оценке ≈ ',' Estimated improvement ≈ ')+(loss/100).toFixed(2)+'.';
+    }
+    if(elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
+    if(elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
+    return {grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
+      text,alternative,variation,loss};
+  }
+  return {analyse,feedback};
+}

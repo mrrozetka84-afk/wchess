@@ -379,3 +379,57 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
  .variant-palette{gap:4px}
  .rule-link,.rule-modes button{font-size:12px}
 }
+
+/* Bot annotations and live match review */
+.coach-head,.coach-nav,#watch-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.coach-head{justify-content:space-between}
+.coach-head strong{font-size:13px;margin:0;color:var(--muted)}
+.coach button,#review-game,#watch-controls button,#watch-history button{
+  border-radius:6px;color:var(--ink);background:#354b65;min-height:36px;
+  padding:7px 10px;font-size:13px;font-weight:600;
+}
+.coach button:hover,#watch-controls button:enabled:hover,#watch-history button:hover{background:#465f7f}
+#review-game,#hint-toggle[aria-expanded=true],#watch-history button[aria-current]{
+  background:var(--accent);color:#152638
+}
+#review-game{width:100%;margin-top:5px}
+#review,.coach-nav,#advice{margin-top:10px}
+#better-line{border-inline-start:2px solid #87dfbb;padding-left:9px;margin-top:8px;color:#c5f1df}
+#coach-line{font:13px/1.6 Consolas,monospace;margin-top:7px;color:var(--accent)}
+#coach{order:-2}
+.watch-help,#watch-opening{font-size:14px;color:var(--muted)}
+#watch-top{margin-bottom:14px}
+#watch-top strong{flex-basis:240px}
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,29%);gap:16px;align-items:start}
+#watch-view #watch-board{width:100%;max-width:max(220px,calc(100dvh - 260px));margin:0 auto}
+.watch-details{background:var(--panel);border-radius:8px;min-width:0;padding:14px}
+#watch-badge{font-weight:650;color:var(--accent);font-size:14px}
+#watch-badge[data-live=true]{color:#87dfbb}
+#watch-badge[data-live=true]::before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:8px;height:8px;margin-right:7px}
+#watch-controls{flex-wrap:nowrap;gap:4px}
+#watch-controls button{min-width:38px;min-height:40px;padding:6px}
+#watch-controls #watch-live{flex:1;color:#abf2d1;opacity:1}
+#watch-opening:not(:empty){margin-top:14px}
+#watch-history{position:relative;display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;
+  align-items:center;max-height:min(34dvh,310px);overflow:auto;scrollbar-width:thin;margin-top:12px}
+#watch-history span{font-size:12px;color:var(--muted);padding-right:3px}
+#watch-history button{min-width:0;padding:5px 2px;overflow-wrap:anywhere}
+@media(max-width:680px) and (orientation:portrait){
+  .watch-layout{grid-template-columns:1fr;gap:10px}
+  #watch-view #watch-board{max-width:max(220px,calc(100dvh - 310px))}
+  #watch-top .action{flex:1;padding:7px}
+  #watch-top strong{flex-basis:100%}
+  #watch-history{max-height:138px}
+  .watch-details{padding:12px}
+  #watch-badge,#watch-view #watch-status{display:inline-block;margin:0 10px 10px 0}
+  .coach button{min-height:41px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .page:has(#watch-view:not([hidden])) #page-title{display:none}
+  .content>.page:has(#watch-view:not([hidden])),#social:has(#watch-view:not([hidden])){margin-top:6px}
+  #watch-view #watch-board{max-width:max(190px,calc(100dvh - 132px))}
+  #watch-top{margin-bottom:6px}
+  #watch-top strong{flex-basis:100px}
+  #watch-top .action{font-size:12px;padding:6px;min-height:35px}
+  .watch-details{padding:10px}
+}

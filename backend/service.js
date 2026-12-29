@@ -67,7 +67,10 @@ export function service(db, repo, days=30) {
   credit(match,owner);
   return WIN_COINS;
  }
- function social(name,d){
+ // A short-lived subscription lets an existing viewer see the final move.
+ // A room code alone never grants access to a finished game.
+ const viewers=new Map();
+ function social(name,d,session){
   const a=d.action,peer=String(d.peer||'').trim().toLowerCase();
   const [lo,hi]=[name,peer].sort();
   const link=one('SELECT * FROM friends WHERE lo=? AND hi=?',lo,hi);
@@ -83,14 +86,31 @@ export function service(db, repo, days=30) {
   }else if(a==='unlink'){
     if(!link||!!link.accepted!==d.accepted)fail('Список изменился');
     run('DELETE FROM friends WHERE lo=? AND hi=?',lo,hi);
+    for(const [key,entry] of viewers)
+      if(entry.lo===lo&&entry.hi===hi)viewers.delete(key);
   }else if(a!=='friends'){
     if(!link?.accepted)fail('Только для друзей',403);
     if(a==='watch'){
-      const game=room(current(peer));
-      if(!game?.b||game.result||game.w===name||game.b===name||d.match&&d.match!==game.code)
-        return {watch:null};
-      const {w,b,pos,last,code,moves}=game;
-      return {watch:{w,b,pos,last,code,ply:moves.length}};
+      for(const [key,entry] of viewers){
+        if(entry.until>now)break;
+        viewers.delete(key);
+      }
+      const key=session+':'+peer;
+      const previous=viewers.get(key);
+      const subscribed=previous&&previous.code===d.match&&previous.until>now;
+      const game=room(subscribed?previous.code:current(peer));
+      if(!game?.b||![game.w,game.b].includes(peer)||game.w===name||game.b===name||
+        (d.match&&game.code!==d.match)||(game.result&&!subscribed))return {watch:null};
+      const {w,b,pos,last,code,moves,result,variant}=game;
+      if(!result){
+        viewers.delete(key);
+        viewers.set(key,{code,lo,hi,until:now+120000});
+      }
+      const offset=d.match===code&&Number.isSafeInteger(d.since)&&d.since>=0&&d.since<=moves.length?d.since:0;
+      if(!result&&offset===moves.length&&d.match===code&&d.since===offset)
+        return {watch:{code,unchanged:true}};
+      return {watch:{w,b,pos,last,code,ply:moves.length,result,offset,
+        moves:moves.slice(offset),variant:offset?undefined:variant}};
     }
     if(a==='challenge'){
       if(playing(peer)||playing(name))fail('Сначала завершите текущую партию или закройте комнату');
@@ -205,7 +225,7 @@ export function service(db, repo, days=30) {
        return ({name,guest:visitor,count,...wallet(name||visitor)});
      }
      if(!name){if(a==='state'||a==='friends')return ({guest:visitor,...wallet(visitor)});fail('Войди в аккаунт',401)}
-     const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d):{};
+     const extra=['friends','invite','befriend','unlink','challenge','decline','duel','watch'].includes(a)?social(name,d,token):{};
      let g=room(current(name)||'');
      if(a==='findMatch'||a==='matchStatus'||a==='cancelSearch'){
        const now=Date.now();

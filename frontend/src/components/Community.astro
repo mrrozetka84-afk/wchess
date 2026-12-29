@@ -95,9 +95,29 @@
 <p id="friend-login"><span data-ru="Для добавления друзей">To add friends</span> <button class="action" id="friend-auth"><span data-ru="Войти в аккаунт">Sign in</span></button></p>
 <div id="friend-main" hidden>
 <form id="friend-form"><input id="friend-nick" required maxlength="24" placeholder="Player username" data-ru-placeholder="Ник игрока" aria-label="Player username" data-ru-aria-label="Ник игрока" autocomplete="off"><button class="action primary"><span data-ru="Добавить в друзья">Add friend</span></button></form>
+<p class="watch-help"><span data-ru="Когда друг играет онлайн, рядом с его именем появится кнопка «Смотреть партию».">When a friend plays online, choose Watch game next to their name.</span></p>
 <p id="friend-info" role="status"></p>
 <div id="friend-list"></div></div>
-<div id="watch-view" hidden><div id="watch-top"><strong id="watch-names"></strong><button class="action" id="watch-close"><span data-ru="К друзьям">Back to friends</span></button></div>
-<div class="board" id="watch-board" role="img" aria-label="Current position" data-ru-aria-label="Текущая позиция"></div><p id="watch-status"></p></div>
+<div id="watch-view" hidden>
+  <div id="watch-top">
+    <strong id="watch-names"></strong>
+    <button class="action" id="watch-flip"><span data-ru="Перевернуть">Flip board</span></button>
+    <button class="action" id="watch-close"><span data-ru="К друзьям">Back to friends</span></button>
+  </div>
+  <div class="watch-layout">
+    <div class="board" id="watch-board" role="img" aria-label="Current position" data-ru-aria-label="Текущая позиция"></div>
+    <aside class="watch-details">
+      <div id="watch-badge"></div>
+      <p id="watch-status" role="status"></p>
+      <div id="watch-controls">
+        <button id="watch-prev" aria-label="Previous move" data-ru-aria-label="Ход назад">←</button>
+        <button id="watch-live"></button>
+        <button id="watch-next" aria-label="Next move" data-ru-aria-label="Ход вперёд">→</button>
+      </div>
+      <div id="watch-opening"></div>
+      <div id="watch-history" aria-label="Moves" data-ru-aria-label="Ходы"></div>
+    </aside>
+  </div>
+</div>
 </div>
       </section>

@@ -34,7 +34,7 @@
 
           </div>
           <aside class="game-panel">
-            <div class="outcome" id="outcome" role="status" hidden><strong id="score"></strong><span id="verdict"></span><span id="reward"></span></div>
+            <div class="outcome" id="outcome" role="status" hidden><strong id="score"></strong><span id="verdict"></span><span id="reward"></span><button type="button" id="review-game" hidden><span data-ru="Разобрать партию с ботом">Review with bot</span></button></div>
             <div id="planner-tools">
               <button type="button" id="planner-toggle" aria-pressed="false" aria-controls="plan-layer"><span data-ru="Разметка">Planner</span></button>
               <button type="button" id="sound-toggle" aria-label="Game sounds" data-ru-aria-label="Звуки игры" aria-pressed="true">
@@ -57,7 +57,15 @@
               <p id="game-detail"></p><button type="button" id="premove-cancel" hidden></button><button class="action" id="claim" hidden><span data-ru="Заявить ничью">Claim draw</span></button>
             </div>
             <div class="coach" id="coach" hidden aria-live="polite">
-              <div id="review" hidden><strong id="grade"></strong><p id="comment"></p></div>
+              <div class="coach-head"><strong id="coach-name"></strong><button id="hint-toggle" type="button" aria-controls="advice" aria-expanded="false" hidden></button></div>
+              <div id="review" hidden>
+                <strong id="grade"></strong><p id="comment"></p>
+                <p id="better-line" hidden></p><p id="coach-line" hidden></p>
+                <div class="coach-nav">
+                  <button type="button" id="retry-move"><span data-ru="Попробовать снова">Try again</span></button>
+                  <button type="button" id="coach-next"><span data-ru="Мой следующий ход →">My next move →</span></button>
+                </div>
+              </div>
               <div id="advice" hidden><strong id="speaker"></strong><p id="suggestion"></p></div>
             </div>
             <details id="variant-game-rules" hidden><summary><span data-ru="Модовые фигуры">Custom pieces</span></summary><div id="variant-game-list"></div></details><div class="history-title" id="opening" aria-live="polite"></div>

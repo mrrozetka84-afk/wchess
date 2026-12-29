@@ -1,3 +1,5 @@
+import { createCoach } from './coach.js';
+import { createSpectator } from './spectator.js';
 import { animateMove, motionAllowed } from './motion.js';
 import { cataloguePiece, knownModIds, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
 import { createVariantUI } from './variant-ui.js';
@@ -204,63 +206,37 @@ let training=false, lesson=null, report=null;
 const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
 for(const id of knownModIds)ruPiece[id]=modPieceName(id,language);
 const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('ладью'),q:tr('ферзя')};
-function moveText(pos,m){
- const pt=pos.board[m.from].toLowerCase();
- const route=engine.square(m.from)+' → '+engine.square(m.to);
- if(m.castle)return (m.castle==='k'?tr('короткая'):tr('длинная'))+tr(' рокировка (')+route+')';
- return ruPiece[pt]+' '+route+(m.promo?' = '+ruPiece[m.promo]:'');
+const coach=createCoach(engine);
+const analyse=coach.analyse;
+let hintPosition=null;
+const playerPly=()=>playerSide==='w'?1:2;
+function reviewPly(){
+  const n=history.length;
+  return position.turn===playerSide?n-1:n;
 }
-function explain(pos,m){
- const next=engine.make(pos,m),type=pos.board[m.from].toLowerCase();
- const victim=m.ep?'p':pos.board[m.to]?.toLowerCase();
- if(engine.check(next)&&!engine.legal(next).length)return tr('Это мат.');
- const notes=[];
- if(m.castle)notes.push(tr('Король уходит с центра, ладья входит в игру.'));
- if(victim)notes.push(tr('Ход забирает ')+taken[victim]+(m.ep?tr(' на проходе'):'')+'.');
- if(m.promo)notes.push(tr('Пешка превращается в новую фигуру.'));
- if(engine.check(next))notes.push(tr('Шах. Соперник должен защитить короля.'));
- if(!notes.length&&engine.check(pos))notes.push(tr('Этот ход снимает шах.'));
- if(!notes.length&&['n','b'].includes(type)&&[0,7].includes(m.from>>3))notes.push(tr('Лёгкая фигура выходит с начальной позиции и освобождает место для рокировки.'));
- if(!notes.length&&[27,28,35,36].includes(m.to))notes.push(tr('Фигура занимает одно из четырёх центральных полей.'));
- if(!notes.length&&type==='p')notes.push(tr('Пешка берёт под контроль поля по диагонали впереди.'));
- return notes.join(' ');
-}
-function analyse(pos,moves){
- const ranked=moves.map(m=>{
-  const n=engine.make(pos,m), replies=engine.legal(n);
-  let score=Infinity,reply=null;
-  if(!replies.length)score=engine.check(n)?100000:0;
-  else if(engine.insufficient(n)||n.half>=150)score=0;
-  else for(const r of replies){
-    const after=engine.make(n,r);
-    let value=engine.evaluate(after);
-    if(engine.check(after)&&!engine.legal(after).length)value=-100000;
-    if(value<score){score=value;reply=r}
+function reviewAt(n){
+  const before=timeline[n-1],frame=timeline[n];
+  if(!frame?.lastMove||before?.position.turn!==playerSide)return null;
+  if(!frame.analysis){
+    const p=before.position;
+    frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang);
   }
-  return {m,score,reply};
- }).sort((a,b)=>b.score-a.score);
- return {pos,ranked,best:ranked[0]};
+  return frame.analysis;
 }
-function reviewMove(pos,m,san){
- const {best,ranked}=lesson;
- const actual=ranked.find(x=>x.m===m),loss=best.score-actual.score;
- const [grade,tone]=loss===0?[tr('Лучший ход'),'good']:loss<45?[tr('Хороший ход'),'good']:loss<110?[tr('Неточность'),'warn']:loss<250?[tr('Ошибка'),'bad']:[tr('Зевок'),'bad'];
- const n=engine.make(pos,m);
- let text=moveText(pos,m)+'. '+explain(pos,m);
- if(loss>=45&&actual.reply){
-   const r=actual.reply,victim=r.ep?'p':n.board[r.to]?.toLowerCase();
-   if(actual.score===-100000)text+=tr(' Соперник может поставить мат ходом ')+engine.notation(n,r)+'.';
-   else if(victim)text+=tr(' Соперник может взять ')+taken[victim]+tr(' ходом ')+engine.notation(n,r)+'.';
-   else text+=tr(' Сильный ответ — ')+moveText(n,r)+'.';
- }
- if(loss>0)text+=tr(' Лучше было сыграть ')+moveText(pos,best.m)+'.';
- if(selectedBot.avatar===wemmbuAvatar){
-   const rating=loss===0?'Best move':loss<45?'Good move':loss<110?'Inaccuracy':loss<250?'Mistake':'Blunder';
-   const enText=loss===0?'That was my first pick too.': 'Compare that with '+engine.notation(pos,best.m,legalMoves)+'.'+(actual.reply?' Watch out for '+engine.notation(n,actual.reply,engine.legal(n))+'.':'');
-   return {enGrade:san+' - '+rating,enText,tone};
- }
- return {grade:san+' · '+grade,tone,text};
-}
+$('hint-toggle').onclick=()=>{
+  if(online||!training||!lesson)return;
+  hintPosition=hintPosition===position?null:position;
+  refreshLesson();renderBoard();
+};
+$('retry-move').onclick=()=>{
+  if(!online&&training){hintPosition=null;goToMove(reviewPly()-1)}
+};
+$('coach-next').onclick=()=>{if(!online&&training)goToMove(reviewPly()+2)};
+$('review-game').onclick=()=>{
+  if(online||!result||!timeline[playerPly()])return;
+  setMode(true);goToMove(playerPly());
+  $('coach').scrollIntoView({block:'nearest'});
+};
 const akiSounds=['meow','meow~','meoow','meow meow','mew'];
 const akiLines=[...new Set([...akiSounds,...akiSounds.flatMap(a=>akiSounds.map(b=>a+' '+b))])];
 // Each phrase pool keeps its own shuffled order across rematches.
@@ -282,31 +258,39 @@ function nextLine(pool,previous){
 }
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
-  if(result&&position.turn===playerSide)report=null;
- if(!training||result||position.turn!==playerSide)lesson=null;
- else if(lesson?.pos!==position)lesson=analyse(position,legalMoves);
- const tip=lesson?.best?.m;
- $('coach').hidden=!training||(!report&&!tip);
- $('review').hidden=!training||!report;
- $('advice').hidden=!tip||!!pendingPromotion;
- $('grade').textContent=report?.grade||'';
- $('grade').dataset.tone=report?.tone||'';
- if(selectedBot?.avatar===wemmbuAvatar){
-   $('grade').textContent=report?(report.enGrade||history.at(-1)):'';
-   $('comment').textContent=report?(report.enText||(result?.kind==='draw'?'Draw.':'Checkmate.')):'';
-   $('speaker').textContent=tip?'Hint':'';
-   $('suggestion').textContent=tip?'Try '+engine.notation(position,tip,legalMoves)+' ('+engine.square(tip.from)+' to '+engine.square(tip.to)+').':'';
-   return;
- }
- if(selectedBot?.avatar===akiAvatar){
-   $('comment').textContent=training&&report?(report.meow??=akiLine()):'';
-   $('speaker').textContent=tip?tr('Подсказка'):'';
-   $('suggestion').textContent=tip?(lesson.meow??=akiLine(report?.meow)):'';
-   return;
- }
- $('comment').textContent=report?.text||'';
- $('speaker').textContent=tip?tr('Подсказка'):'';
- $('suggestion').textContent=tip?moveText(position,tip)+'. '+explain(position,tip):'';
+  $('review-game').hidden=online||!result||!timeline[playerPly()];
+  if(online||!training){
+    lesson=report=hintPosition=null;
+    $('coach').hidden=true;
+    return;
+  }
+  if(hintPosition!==position)hintPosition=null;
+  lesson=!result&&position.turn===playerSide?analyse(position,legalMoves):null;
+  const n=reviewPly(), tip=lesson?.best?.m;
+  report=reviewAt(n);
+  const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
+  $('coach').hidden=!report&&!tip;
+  $('coach-name').textContent=selectedBot.name+' · '+selectedBot.elo+' Elo';
+  $('review').hidden=!report;
+  $('hint-toggle').hidden=!tip||!!pendingPromotion;
+  $('hint-toggle').textContent=show?(ru?'Скрыть':'Hide'):(ru?'Подсказка':'Hint');
+  $('hint-toggle').setAttribute('aria-expanded',String(show));
+  $('advice').hidden=!show;
+  if(report){
+    $('grade').textContent=report.grade;
+    $('grade').dataset.tone=report.tone;
+    $('comment').textContent=(selectedBot.avatar===akiAvatar?'Meow! ':'')+report.text;
+    for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
+      $(id).hidden=!value;$(id).textContent=value;
+    }
+    $('coach-next').hidden=!timeline[n+2];
+    $('retry-move').hidden=!!pendingPromotion;
+  }
+  if(show){
+    const hint=coach.feedback(position,tip,lesson,selectedBot.elo,$('coach').lang);
+    $('speaker').textContent=engine.square(tip.from)+' → '+engine.square(tip.to)+' · '+engine.notation(position,tip,legalMoves);
+    $('suggestion').textContent=hint.text;
+  }
 }
 const evalVisible={training:true,duel:false};
 let evalCache=null;
@@ -349,6 +333,7 @@ $('eval-switch').onclick=()=>{
   evalVisible[mode]=!evalVisible[mode];showEvaluation();
 };
 function setMode(on){
+ if(online)return;
  training=on;report=null;lesson=null;
  $('learn').setAttribute('aria-pressed',String(on));
  $('duel').setAttribute('aria-pressed',String(!on));
@@ -1147,7 +1132,7 @@ function renderBoard(){
         button.title=m.ep?tr('Взятие на проходе'):m.castle==='k'?tr('Короткая рокировка'):tr('Длинная рокировка');
       }
     }
-    if(training&&lesson&&!pendingPromotion){
+    if(training&&lesson&&hintPosition===position&&!pendingPromotion){
       if(i===lesson.best.m.from)button.classList.add('tip-from');
       if(i===lesson.best.m.to)button.classList.add('tip-to');
     }
@@ -1201,7 +1186,7 @@ $('claim').onclick=()=>{if(online){requestRoom('claim');return}
 };
 let timeline=[];
 function saveFrame(){
-  timeline[history.length]={position,lastMove,result,report,san:history.at(-1),key:keys.at(-1),
+  timeline[history.length]={position,lastMove,result,san:history.at(-1),key:keys.at(-1),
     chatter:chatter.slice(),said:new Map(said),lastEvent,endingSeen};
 }
 function goToMove(n){
@@ -1210,7 +1195,7 @@ function goToMove(n){
   clearPlan();
   resetPlanner();
   const oldPly=history.length, f=timeline[n];
-  ({position,lastMove,result,report,lastEvent,endingSeen}=f);
+  ({position,lastMove,result,lastEvent,endingSeen}=f);
   chatter=f.chatter.slice();said=new Map(f.said);
   history=timeline.slice(1,n+1).map(x=>x.san);
   keys=timeline.slice(0,n+1).map(x=>x.key);
@@ -1457,7 +1442,7 @@ function commit(m){
   resetPlanner();
   const before=position,previous=lastMove;
   const san=engine.notation(position,valid,legalMoves);
-  if(training&&position.turn===playerSide&&lesson)report=reviewMove(position,valid,san);
+  hintPosition=null;
   timeline.length=history.length+1;
   history.push(san);
   position=engine.make(position,valid);lastMove=valid;selected=-1;pendingPromotion=null;
@@ -1468,10 +1453,6 @@ function commit(m){
     if(reason&&engine.evaluate(position)<=0)result={kind:'draw',reason};
   }
   react(before,valid,previous);
-  if(result&&training&&report&&position.turn!==playerSide){
-    if(result.kind==='draw')report={grade:san+tr(' · Ничья'),tone:'warn',text:tr('Партия завершилась вничью.')};
-    else report={grade:san+tr(' · Мат'),tone:'good',text:tr('Ты поставил мат. Король соперника не может спастись.')};
-  }
   const queued=resolvePlan();
   saveFrame();
   if(result?.winner===playerSide)rewardWin();
@@ -1512,7 +1493,8 @@ $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');retur
 let online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
-let watching='',matchId='',friendStamp='',lastDuel='',watchedFrame=null;
+const spectator=createSpectator(engine,$,chessPiece,moves=>tr(openingName(moves)),language);
+let watching='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;
 function stopOnline(){
  variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
@@ -1521,8 +1503,8 @@ function stopOnline(){
    queue=queue.then(()=>fetch(endpoint('cancelSearch'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancelSearch'}),keepalive:true,signal:AbortSignal.timeout(8000)})).catch(()=>{});
  }
  searching=searchRequested=false;
- watching=matchId=friendStamp=lastDuel='';watchedFrame=null;
- $('watch-view').hidden=true;$('watch-board').replaceChildren();
+ watching=friendStamp=lastDuel='';
+ spectator.reset();
  epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
  if(online){
   online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
@@ -1541,7 +1523,9 @@ function openFriends(){
  poll=setInterval(()=>{
    if(awaiting||document.hidden)return;
    if(online)requestRoom('state');
-   else if(watching)requestRoom('watch',{peer:watching,match:matchId});
+   else if(watching){
+     if(!spectator.finished)requestRoom('watch',{peer:watching,...spectator.request});
+   }
    else requestRoom('friends');
  },1300);
 }
@@ -1571,7 +1555,7 @@ function displayFriends(data,action){
  else if(!account)badge(0);
  $('friend-login').hidden=!!account;
  $('friend-main').hidden=!account;
- if(!account){$('watch-view').hidden=true;$('watch-board').replaceChildren();watching='';friendStamp='';return}
+ if(!account){spectator.reset();watching='';friendStamp='';return}
  const g=data.game;
  if(g?.duel&&!g.result&&(action==='duel'||lastDuel&&lastDuel!==g.code)){
    watching='';syncMatch(g);return;
@@ -1580,21 +1564,8 @@ function displayFriends(data,action){
  if(action==='watch'){
    const v=data.watch;
    if(!v){showPage('friends');$('friend-info').textContent=tr('Партия завершена или просмотр недоступен.');return}
-   $('watch-view').hidden=false;$('friend-main').hidden=true;
-   const stamp=v.code+'-'+v.ply;
-   if(matchId===v.code&&$('watch-board').dataset.stamp===stamp&&$('watch-board').childElementCount)return;
-   matchId=v.code;$('watch-board').dataset.stamp=stamp;
-   $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;
-   $('watch-status').textContent=tr('Наблюдение · Ход ')+(1+Math.floor(v.ply/2))+' · '+(v.pos.turn==='w'?tr('Белые'):tr('Чёрные'))+(engine.check(v.pos)?tr(' · Шах'):'');
-   $('watch-board').replaceChildren(...v.pos.board.map((p,i)=>{
-     const cell=document.createElement('div');
-     cell.className='square '+((i%8+Math.floor(i/8))%2?'dark':'light')+([v.last?.from,v.last?.to].includes(i)?' last':'');
-     if(p)cell.append(chessPiece(p.toLowerCase(),engine.color(p)));
-     return cell;
-   }));
-   if(watchedFrame?.code===v.code&&watchedFrame.ply+1===v.ply)
-     animateMove($('watch-board'),watchedFrame.pos,v.last,chessPiece);
-   watchedFrame=v;
+   $('friend-main').hidden=true;
+   spectator.receive(v,watching);
    return;
  }
  if(action==='invite')$('friend-nick').value='';
@@ -1608,7 +1579,7 @@ function displayFriends(data,action){
  }
  if(g&&!g.result)add(list,'button',g.b?tr('Вернуться в партию'):tr('Открыть комнату'),'action primary').onclick=()=>g.b?syncMatch(g):showPage('multiplayer');
  for(const [kind,label] of [['in',tr('Входящие заявки')],['out',tr('Отправленные заявки')],[undefined,tr('Мои друзья')]]){
-   const group=rows.filter(r=>r.pending===kind);
+   const group=rows.filter(r=>r.pending===kind).sort((a,b)=>Number(!!b.live)-Number(!!a.live));
    if(!group.length&&kind)continue;
    add(list,'h2',label+' · '+group.length);
    if(!group.length)add(list,'p',tr('Введи ник друга выше, чтобы отправить заявку.'));
@@ -1617,14 +1588,20 @@ function displayFriends(data,action){
      add(row,'strong',peer);
      function button(text,act,primary=false){
        add(row,'button',text,'action'+(primary?' primary':'')).onclick=()=>{
-         if(act==='watch'){watching=peer;matchId=''}
+         if(act==='watch'){
+           if(watching)return;
+           watching=peer;spectator.reset();
+         }
          if(act==='unlink'&&!kind&&!confirm(tr('Удалить ')+peer+tr(' из друзей?')))return;
          requestRoom(act,{peer,accepted:!kind});
        };
      }
      if(kind==='in')button(tr('Принять'),'befriend',true);
      if(!kind){
-       if(r.live)button(tr('Смотреть партию'),'watch',true);
+       if(r.live){
+         add(row,'small',language==='ru'?'● В эфире':'● Live','live');
+         button(tr('Смотреть партию'),'watch',true);
+       }
        else if(r.busy)add(row,'small',tr('В игре или комнате'));
        else if(r.challenge){
          if(r.challenge!==account){add(row,'small',tr('Вызывает на дуэль'),'live');button(tr('Принять'),'duel',true)}
@@ -1636,12 +1613,15 @@ function displayFriends(data,action){
    }
  }
 }
-function displayRoom(data,action){
+function displayRoom(data,action,extraPeer){
  showBalance(data);
  if(data.game)data.game.localStart=performance.now()+Math.min(3000,(data.game.startsAt||0)-(data.serverNow||Date.now()));
  const g=data.game,old=room;room=g;account=data.name||'';
  document.querySelector('.username').textContent=account||data.guest||'Guest';
- if(!panel.hidden){displayFriends(data,action);return}
+ if(!panel.hidden){
+   if(action==='watch'&&watching!==extraPeer)return;
+   displayFriends(data,action);return
+ }
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
  if(!account){searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
@@ -1711,7 +1691,7 @@ function requestRoom(action,extra={}){
  }
  if(!['friends','watch','state','matchStatus'].includes(action)||$('online-error').textContent.startsWith(tr('Нет связи')))errorMsg('');
  if(['login','register','logout'].includes(action))$('pass').value='';
- displayRoom(data,action);
+ displayRoom(data,action,extra.peer);
  }catch(e){if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'))}
  finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false;if(action==='findMatch'||action==='cancelSearch'){searchRequested=false;$('find-match').disabled=false;$('cancel-search').disabled=false}}}
  });
