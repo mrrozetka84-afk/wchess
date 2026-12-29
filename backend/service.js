@@ -1,4 +1,4 @@
-import { initialElo, eloChange } from './elo.js';
+import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
 import { ChessEngine } from '../frontend/public/engine.js';
 import { normalizeVariant, variantPosition } from '../frontend/public/variants.js';
@@ -156,9 +156,11 @@ export function service(db, repo, days=30) {
   // Inside the same transaction as the result. A finished room rejects further
   // moves, resignations and draw claims, including repeated network requests.
   if(g.b&&!g.variant){
-    if(!g.ratings)g.ratings={w:rating(g.w),b:rating(g.b)};
+    // Refresh unfinished games that began under the old default rating.
+    g.ratings={w:rating(g.w),b:rating(g.b)};
     if(g.result&&!g.result.eloChange){
-      const delta=eloChange(g.ratings.w,g.ratings.b,g.result.winner);
+      const delta=eloChange(g.ratings.w,g.ratings.b,g.result.winner,g.performance,g.result.kind,g.moves.length);
+      g.result.quality={w:quality(g.performance?.w),b:quality(g.performance?.b)};
       for(const side of ['w','b']){
         g.ratings[side]+=delta[side];
         run('INSERT INTO ratings(name,elo) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET elo=excluded.elo',
@@ -297,12 +299,13 @@ export function service(db, repo, days=30) {
      else{
      const moves=E.legal(g.pos),m=moves.find(x=>x.from===d.from&&x.to===d.to&&x.promo===d.promo);
      if(!m)fail('Недопустимый ход');
+     recordMove(E,g,moves,m);
      g.moves.push(E.notation(g.pos,m,moves));g.last=m;g.pos=E.make(g.pos,m);g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
      }}
      save(g);
      }}
      if(g&&g.result&&!g.b)g=null;
-     if(g){g.claim=E.claimable(g.pos,g.keys);delete g.keys;}
+     if(g){g.claim=E.claimable(g.pos,g.keys);delete g.keys;delete g.performance;}
      const searching=!!one('SELECT 1 FROM matchmaking WHERE name=? AND expires>?',name,Date.now());
      return ({searching,name,guest:'Guest#'+guest,game:g,serverNow:Date.now(),...wallet(name),...extra});
 

@@ -1747,7 +1747,9 @@ function syncMatch(g){
  if(g.result?.winner===playerSide&&g.result.rewardAmount)g.result.reward='+'+g.result.rewardAmount+' Wcoin';
  if(g.result?.eloChange){
    const delta=g.result.eloChange[playerSide];
-   g.result.reward=[(delta>0?'+':'')+delta+' Elo',g.result.reward].filter(Boolean).join(' · ');
+   const quality=g.result.quality?.[playerSide];
+   const detail=Number.isInteger(quality)?(language==='ru'?'Качество ходов ':'Move quality ')+quality+'%':'';
+   g.result.reward=[(delta>0?'+':'')+delta+' Elo',detail,g.result.reward].filter(Boolean).join(' · ');
  }
  position=g.pos;history=g.moves;lastMove=g.last||null;result=g.result;selected=-1;pendingPromotion=null;
  legalMoves=engine.legal(position);keys=[];seen=stamp;

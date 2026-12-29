@@ -56,7 +56,7 @@ export async function scenarios(Database, repository) {
     await c.run('register',{name:'carol',password});
     await assert.rejects(c.run('register',{name:'Alice',password}),{status:409});
     assert.equal(db.prepare('SELECT count(*) AS n FROM sessions WHERE token=?').get(a.cookies.wc).n,0);
-    assert.equal((await a.run('inbox')).elo,1000);
+    assert.equal((await a.run('inbox')).elo,400);
     await a.run('invite',{peer:'carol'});
     assert.equal((await c.run('inbox')).count,1);
     await c.run('befriend',{peer:'alice'});
@@ -98,15 +98,15 @@ export async function scenarios(Database, repository) {
     await c.run('befriend',{peer:'alice'});
     assert.equal((await c.run('watch',{peer:'alice',match:code})).watch,null);
     await assert.rejects(b.run('resign',{code,ply:1}),{status:409});
-    assert.equal((await a.run('inbox')).elo,1016);
-    assert.equal((await b.run('inbox')).elo,984);
-    assert.deepEqual((await a.run('state')).game.result.eloChange,{w:16,b:-16});
+    assert.equal((await a.run('inbox')).elo,402);
+    assert.equal((await b.run('inbox')).elo,398);
+    assert.deepEqual((await a.run('state')).game.result.eloChange,{w:2,b:-2});
     assert.equal((await a.run('inbox')).balance,10);
     const win={id:'a'.repeat(32),side:'b',line:'f2f3-e7e5-g2g4-d8h4-'};
     assert.equal((await a.run('botWin',win)).balance,20);
     assert.equal((await a.run('botWin',win)).balance,20);
     assert.equal((await b.run('botWin',win)).reward,0);
-    assert.equal((await a.run('inbox')).elo,1016);
+    assert.equal((await a.run('inbox')).elo,402);
     await assert.rejects(b.run('botWin',{...win,id:'b'.repeat(32),side:'w'}),{status:400});
     assert.equal((await a.run('inbox')).activeSkin,'classic');
     assert.deepEqual((await a.run('inbox')).ownedSkins,['classic']);
