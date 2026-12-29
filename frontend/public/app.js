@@ -1,3 +1,4 @@
+import { createVoices } from './voices.js';
 import { createCoach } from './coach.js';
 import { createSpectator } from './spectator.js';
 import { animateMove, motionAllowed } from './motion.js';
@@ -61,7 +62,7 @@ const wemmbuAvatar=squareFace({
  A:'#3e0349',B:'#c3ab10',C:'#9100cc',D:'#df00f8',E:'#200326'
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
 const ratings=[
-  {elo:1, strength:2400, name:'Aki',symbol:'A',avatar:akiAvatar},
+  {elo:1, strength:2400, voice:'aki', name:'Aki',symbol:'A',avatar:akiAvatar},
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
@@ -482,6 +483,7 @@ $('free-clear').onclick=()=>edit(Array(64).fill(null));
 $('free-start').onclick=()=>{brush='move';edit(engine.initial().board,null,engine.initial())};
 $('free-flip').onclick=()=>{flipped=!flipped;drawFree(true)};
 function showPage(page, push=true){
+  voices.select(null);
   if(push && location.protocol!=='file:' && location.pathname!==pages[page])
     window.history.pushState(null,'',pages[page]);
   window.scrollTo(0,0);
@@ -696,12 +698,13 @@ function say(event,m,victim){
    : selectedBot.avatar===akiAvatar
    ? akiLine(chatter.at(-1)?.text)
      : lines[event][selectedBot.elo/400-1];
- if(language==='en'&&selectedBot.avatar!==wemmbuAvatar)text=englishBotLine(event);
+ if(language==='en'&&selectedBot.avatar!==wemmbuAvatar&&selectedBot.avatar!==akiAvatar)text=englishBotLine(event);
  if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||tr('фигуру')).replace('$',ruPiece[m.promo]||'');
  const label=Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1];
  chatter=[{label,text}];
  said.set(event,ply);
  lastEvent=event;displayTalk();
+ if(!online&&!result)voices.play(event);
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
 function react(before,m,previous){
@@ -802,6 +805,7 @@ function startGame(bot,keepColor=false){
   $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
   $('talk').lang=bot.avatar===wemmbuAvatar?'en':language;$('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
+  voices.select(online?null:bot.voice);
   $('bot-rating').textContent=bot.elo+' ELO';
   $('player-avatar').replaceChildren(chessPiece('k',playerSide));
   $('player-color').textContent=playerSide==='w'?tr('Белые'):tr('Чёрные');
@@ -842,6 +846,7 @@ const gameSound=(()=>{
     enabled=!enabled;
     update();
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
+    if(!enabled)voices.stop();
     if(enabled)unlock();
     if(master)master.gain.setTargetAtTime(enabled ? .45 : 0,ctx.currentTime,.008);
     if(enabled)play('preview');
@@ -893,9 +898,17 @@ const gameSound=(()=>{
       case 'draw':melody([440,523,440],.13);break;
     }
   }
+  play.voiceBus=()=>{
+    if(!enabled||document.hidden)return null;
+    unlock();
+    return ctx&&master?{ctx,master}:null;
+  };
   return play;
 })();
+const voices=createVoices($('voice-toggle'),gameSound.voiceBus,language);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)voices.stop()});
 function playEffects(before,m){
+  if(result&&!online)voices.play(result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win');
   if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
   else if(m&&before){
     gameSound(m.promo?'promotion':m.castle?'castle':m.ep||before.board[m.to]?'capture':'move');
@@ -1258,6 +1271,7 @@ function saveFrame(){
 }
 function goToMove(n){
   if(online||game.hidden||!timeline[n]||n===history.length)return;
+  voices.stop();
   cancelBot();
   clearPlan();
   resetPlanner();

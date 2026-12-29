@@ -1,0 +1,10 @@
+Aki • temporary voice clips
+
+Cat meowing x5 by peridactyloptrix (CC0 1.0)
+https://freesound.org/people/peridactyloptrix/sounds/214759/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Individual recording via ESC-50, Karol J. Piczak
+https://github.com/karolpiczak/ESC-50/blob/master/LICENSE
+5-214759-A-5.wav (chirp) and 5-214759-B-5.wav (meow and sad)
+Trimmed, faded, level adjusted and downsampled to 22.05 kHz mono.

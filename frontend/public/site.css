@@ -454,3 +454,8 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #coach #review,#coach #advice{margin-top:6px}
 #coach .coach-head{gap:4px}
 #coach .coach-nav button{padding:6px 9px;min-height:36px}
+
+#voice-toggle{border:1px solid var(--rule);border-radius:6px;font-size:12px;padding:6px 9px;
+  min-height:32px;color:var(--muted);background:var(--panel)}
+#voice-toggle[aria-pressed=true]{background:#344e6a;color:var(--accent)}
+#voice-toggle:hover{border-color:var(--accent)}
