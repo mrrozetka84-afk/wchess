@@ -52,25 +52,43 @@ export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
   }
   const cover=ease(t,0,.17),release=1-ease(t,.83,1);
   c.globalAlpha*=release;
-  const dim=id==='paw' ? .24 : id==='bones' ? .98 : .78;
-  fade(cover*dim,()=>box(0,0,800,800,'#060915'));
+  const dim=id==='paw' ? .24 : id==='bones' ? .98 : id==='light' ? .19 : .78;
+  if(id!=='soul')fade(cover*dim,()=>box(0,0,800,800,'#060915'));
   if(id==='soul'){
-    const a=ease(t,.05,.31),X=mix(x,400,a),Y=mix(y,383,a);
-    fade(1-ease(t,.04,.18),()=>crown(x,y));
-    const split=ease(t,.44,.63),burst=phase(t,.61,.92);
-    glow(X,Y,260,'#d41a4744');
-    const heart=['01110001110','11111011111','11111111111','11111111111','01111111110','00111111100','00011111000','00001110000','00000100000'];
-    const size=(poster?24:16)*(.35+.65*a)*(1+.045*Math.sin(t*46));
-    fade(ease(t,.06,.17)*(1-burst),()=>{
-      for(let j=0;j<heart.length;j++)for(let i=0;i<11;i++)if(heart[j][i]==='1'){
-        const sign=i<[5,5,6,5,6,5,4,5,6][j]?-1:1;
-        const u=(i-5.5)*size+sign*(split*29+burst*(20+i%3*60));
-        const v=(j-4.5)*size+split*sign*12+burst*burst*(i*23+30);
-        box(X+u,Y+v,size+.3,size+.3,j===1&&i===2?'#ffb1b1':j>5?'#ce153c':'#ff3153');
+    // Cut both halves and the falling fragments from the actual board image.
+    fade(cover,()=>box(0,0,800,800,'#000000'));
+    const split=ease(t,.17,.212),burst=phase(t,.46,.8);
+    const k=poster?2.45:1;
+    const seam=[0,-54,0,-20,-6,-12,4,-3,-5,9,3,18,-2,31,0,54];
+    fade(cover*(1-burst),()=>glow(x,y,105*k,'#d6375277'));
+    function shard(sign,top,bottom){
+      c.save();
+      c.beginPath();c.moveTo(seam[0],seam[1]);
+      for(let i=2;i<seam.length;i+=2)c.lineTo(seam[i],seam[i+1]);
+      c.lineTo(sign*54,54);c.lineTo(sign*54,-54);c.closePath();c.clip();
+      c.beginPath();c.moveTo(0,top);c.lineTo(sign*56,top-13);
+      c.lineTo(sign*56,bottom-13);c.lineTo(0,bottom);c.closePath();c.clip();
+      crown(0,0);
+      c.restore();
+    }
+    c.save();c.shadowColor='#ff4869';c.shadowBlur=cover*6;
+    if(!split)crown(x,y,k);
+    else fade(1-ease(t,.625,.8),()=>{
+      for(const sign of [-1,1]){
+        const X=x+sign*7*k*split,Y=y+sign*2*k*split;
+        at(X,Y,k,sign*.044*split,()=>{
+          if(!burst)return shard(sign,-80,80);
+          const cuts=[-80,-25,-6,9,26,80];
+          for(let i=0;i<5;i++){
+            const vx=sign*(92+(i*83+sign*29)%175),vy=63*i-205;
+            at(vx*burst,vy*burst+292*burst*burst,1-.48*burst,sign*(i-2.6)*burst,
+              ()=>shard(sign,cuts[i],cuts[i+1]));
+          }
+        });
       }
     });
-    if(burst)scatter(400,385,burst,['#ff294d','#ff8388','#d31748'],56);
-    if(poster||t>.2&&t<.62)for(let i=0;i<18;i++)box(400+Math.cos(i*2.4)*(190+i*6),380+Math.sin(i*2.4)*(150+i*6),6,6,'#fa617d');
+    c.restore();
+    if(burst)scatter(x,y,burst,['#ff294d','#ff8388','#d31748'],28,212);
   }else if(id==='totem'){
     fade(1-ease(t,0,.22),()=>crown(x,y,1-.6*cover));
     const rise=ease(t,.03,.43),fall=phase(t,.6,.94),gap=ease(t,.56,.77);
@@ -113,127 +131,24 @@ export function paintFinisher(c,id,t,x=400,y=400,king=null,poster=false){
     });
     if(hit)scatter(X,Y,hit,['#ffdb7b','#fff5da'],17,180);
   }else if(id==='light'){
-    // Pull the camera into a street canyon. Even a corner mate stays in frame.
-    const zoom=ease(t,0,.24),charge=ease(t,.06,.36),drop=ease(t,.415,.495);
-    const hit=phase(t,.495,.93),flare=ease(t,.49,.56)*(1-ease(t,.56,.74));
-    const burn=1-ease(t,.66,.875),sky=225+36*zoom-26*hit;
-    const X=mix(x,400,zoom),Y=mix(y,598,zoom)-ease(t,.33,.495)*33-95*hit;
-    const gold='#ffcb48',white='#ffffdc';
-    fade(cover,()=>{
-      box(0,0,800,800,'#0b0b19');
-      glow(400,575,590,'#cc4220ac');
-      glow(400,sky,560,'#ffb11a77');
-      // Windows narrow toward the vanishing point above the street.
-      function tower(side,u,w,h,depth){
-        const project=(a,b)=>{
-          const k=1-b*depth;
-          return [400+side*(u+w*a)*k,820-b*h+(a-.5)*b*38];
-        };
-        const panel=(a,b,d,f,color)=>line([...project(a,b),...project(d,b),...project(d,f),...project(a,f)],color,1,true);
-        panel(0,0,1,1,'#14111e');
-        panel(0,0,.18,1,'#392127');
-        panel(0,0,.016,1,'#e69643');
-        panel(0,.989,1,1,'#985633');
-        const rows=Math.floor(w/18)+5;
-        for(let j=0;j<rows;j++)for(let i=0;i<5;i++){
-          const seed=(j*31+i*7+w)%13;
-          if(seed>7)continue;
-          const a=.23+i*.15,b=j/rows;
-          panel(a,b,a+.075,b+.49/rows,seed<3?'#ffc565':'#74443a');
+    // The top edge is the source. No camera movement or scenery.
+    const charge=ease(t,.04,.39),drop=ease(t,.405,.495);
+    const impact=ease(t,.48,.54),tail=1-ease(t,.63,.82);
+    const bottom=(y+39)*drop;
+    fade(1-impact,()=>crown(x,y));
+    fade(charge*tail,()=>glow(x,0,125,'#ffe690ce'));
+    if(drop>0&&tail>0){
+      const width=(9+42*impact)*tail;
+      fade(tail,()=>{
+        for(const [scale,color] of [[1.75,'#ffbd2526'],[1.23,'#ffd64b70'],[1,'#ffe675'],[.76,'#fffac2'],[.55,'#fffffa']]){
+          const r=width*scale;
+          box(x-r,0,r*2,bottom,color);
         }
-      }
-      tower(-1,103,112,345+zoom*44,.37);
-      tower(1,111,135,258+zoom*52,.33);
-      tower(-1,224,362,517+zoom*70,.29);
-      tower(1,242,344,477+zoom*63,.3);
-      // A receding road with two rows of broken lane markings.
-      line([0,800,304,552,496,552,800,800],'#1c1521',0,true);
-      for(const sign of [-1,1]){
-        line([400+sign*95,552,400+sign*398,800],'#c18042',3);
-        for(let i=0;i<6;i++){
-          const p=i/6,q=p+.075;
-          line([400+sign*(35+132*p*p),553+244*p*p,400+sign*(35+132*q*q),553+244*q*q],'#ffdc96',2+i*1.6);
-        }
-      }
-    });
-    fade(charge*(1-ease(t,.59,.79)),()=>{
-      glow(400,sky,410,'#ffae2988');
-      at(400,sky,.42+.58*charge+.23*hit,0,()=>{
-        c.scale(1,.64);
-        c.rotate(-.16+.25*charge+.18*hit);
-        // Composite the entire seal in three strokes to keep the glow inexpensive.
-        c.beginPath();
-        for(const r of [112,326,345,510]){
-          c.moveTo(r,0);c.arc(0,0,r,0,tau);
-        }
-        for(let i=0;i<6;i++){
-          c.rotate(tau/6);
-          c.moveTo(0,-510);
-          c.bezierCurveTo(100,-287,102,-166,0,-66);
-          c.bezierCurveTo(-102,-166,-100,-287,0,-510);
-          c.moveTo(0,-117);c.lineTo(0,-305);
-          for(let j=-3;j<=3;j++){
-            const a=j*.125;
-            c.moveTo(348*Math.sin(a),-348*Math.cos(a));
-            c.lineTo(362*Math.sin(a),-362*Math.cos(a));
-          }
-        }
-        for(const [w,color] of [[27,'#ff990c38'],[11,'#ffbf2a99'],[3.5,white]]){
-          c.lineWidth=w;c.strokeStyle=color;c.stroke();
-        }
-      });
-      glow(400,sky,158+flare*260,'#fff291');
-      at(400,sky,charge,0,()=>{
-        for(let i=0;i<4;i++){
-          c.rotate(tau/4);
-          line([-12,0,0,-100,12,0,0,22],white,0,true);
-        }
-      });
-    });
-    fade(zoom,()=>{
-      oval(400,608,74,14,'#090815');
-      ring(400,608,80+charge*25,16+charge*4,0,gold,2);
-      glow(400,603,180,'#ffc94684');
-    });
-    fade(1-ease(t,.50,.57),()=>crown(X,Y,1+.28*zoom));
-    if(drop>0&&burn>0){
-      const bottom=mix(sky,609,drop),width=(7+96*ease(t,.475,.56)+26*flare)*burn;
-      fade(burn,()=>{
-        glow(400,sky,75+width*2.7,'#fffbb0');
-        for(const [k,color] of [[2.3,'#ffac2230'],[1.6,'#ffd13c66'],[1.14,'#ffdf64'],[.93,'#fff6b8'],[.72,'#fffff8']]){
-          const r=width*k;
-          line([400-r*.48,sky-24,400+r*.48,sky-24,400+r,bottom,400-r,bottom],color,0,true);
-        }
-        glow(400,bottom,width*2.7+30,'#ffffd6');
-        for(let i=0;i<24;i++){
-          const p=(i*.618+t*3)%1,u=(i%2?1:-1)*width*(.63+i%7*.088);
-          line([400+u*(.5+p*.5),mix(sky,bottom,p),400+u*(.54+p*.5),mix(sky,bottom,Math.min(1,p+.08))],white,1+i%3);
-        }
+        glow(x,bottom,40+97*impact,'#fff4ae');
       });
     }
-    if(hit>0){
-      fade(flare,()=>glow(400,480,600,'#fff9c9e6'));
-      for(let j=0;j<2;j++){
-        const p=phase(hit,j*.15,.7+j*.15);
-        fade(1-p,()=>ring(400,605,55+515*Math.sqrt(p),12+102*Math.sqrt(p),0,white,10-8*p));
-      }
-      // Backlit fragments follow ballistic paths out of the impact.
-      fade(1-ease(hit,.57,1),()=>{
-        for(let i=0;i<44;i++){
-          const vx=(i%2?1:-1)*(110+i*83%580),vy=206+i*71%880;
-          at(400+vx*hit,605-vy*hit+705*hit*hit,1+i%5,hit*8+i,()=>{
-            line([-3,-2,4,0,-1,3],i%4?'#211725':white,0,true);
-            line([-3,-2,4,0],gold,.55);
-          });
-        }
-      });
-    }
-    fade(charge,()=>{
-      for(let i=0;i<42;i++){
-        const u=(i*317)%800,v=800-(i*137+t*(100+i%7*47))%800;
-        line([u,v,u+1,v+3+i%7],i%3?gold:white,1+i%2);
-      }
-    });
+    fade(impact*tail,()=>glow(x,y,134,'#fffacd'));
+    if(impact)scatter(x,y,phase(t,.5,.85),['#ffe276','#fffce4'],16,123);
   }else if(id==='bones'){
     const enter=ease(t,.05,.29),fall=ease(t,.63,.74);
     // Letterbox closes around the condemned king, then the bars rise in sequence.
@@ -294,7 +209,9 @@ function score(id,bus){
       note(hz,[.12,.32,.72,.92,1.31,1.55,1.78,2.25,2.42,2.76][i],i===9 ? .82 : .35,.065,'square');
     });
     [165,131,147,123].forEach((f,i)=>note(f,.1+i*.7,.85,.18,'triangle'));
-    note(1130,2.25,.25,.09,'triangle',140);
+    note(1040,.62,.125,.095,'triangle',154);
+    note(1090,1.68,.22,.11,'triangle',165);
+    note(195,1.7,.54,.12,'triangle',45);
   }else if(id==='totem'){
     [330,494,660,784].forEach((f,i)=>note(f,.18+i*.34,.93,.1));
     [1046,790,554,294].forEach((f,i)=>note(f,2.37+i*.09,.46,.085,'triangle',f*.65));
@@ -327,14 +244,14 @@ export function createFinishers(bus){
     const callbacks=current?.after||[];
     clear();for(const fn of callbacks)fn();
   }
-  function play(host,board,id,index,preview=false){
+  function play(host,board,id,index,preview=false,previewKing=null){
     const item=finisherById(id);
     if(!item||!host||document.hidden||(!preview&&(!motionAllowed()||index<0||index>=64)))return false;
     clear();
     const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
     if(!c)return false;
     canvas.width=canvas.height=800;canvas.className='finisher-canvas';canvas.setAttribute('aria-hidden','true');
-    const cell=board?.children[index],king=cell?.querySelector('img.piece');
+    const cell=board?.children[index],king=preview?previewKing:cell?.querySelector('img.piece');
     const job={canvas,host,cell,after:[],stop:()=>{}};
     current=job;
     host.append(canvas);host.classList.add('finishing');cell?.classList.add('fx-victim');

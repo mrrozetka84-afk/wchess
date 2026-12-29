@@ -21,6 +21,19 @@ test('All five finishers render finite coordinates, including board edges',()=>{
   }
 });
 
+test('Last Soul splits the board sprite and leaves no king after the burst',()=>{
+  const king={naturalWidth:80,complete:true};
+  let draws=0;
+  const c=new Proxy({globalAlpha:1,createRadialGradient:()=>({addColorStop(){}}),
+    drawImage(image){expect(image).toBe(king);draws++}
+  },{get:(target,key)=>target[key]??(()=>{})});
+  for(const [t,count] of [[0,1],[.32,2],[.54,10],[.82,0],[.98,0]]){
+    draws=0;
+    paintFinisher(c,'soul',t,50,750,king);
+    expect(draws).toBe(count);
+  }
+});
+
 test('Finishers share the wallet but not the skin slot, and only the winner sets the effect',async()=>{
   const db=openDatabase(Database,':memory:');
   try{

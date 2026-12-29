@@ -201,7 +201,7 @@ function previewFinisher(item){
   previewItem=item;
   $('finisher-title').textContent=fxTitle(item);
   if(!fxDialog.open)fxDialog.showModal();
-  cinema.play($('finisher-stage'),null,item.id,27,true);
+  cinema.play($('finisher-stage'),null,item.id,27,true,item.id==='soul'?chessPiece('k','w',activeSkin):null);
 }
 $('finisher-replay').onclick=()=>previewFinisher(previewItem);
 $('finisher-close').onclick=()=>fxDialog.close();
