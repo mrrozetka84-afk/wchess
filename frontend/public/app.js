@@ -209,6 +209,7 @@ const taken={p:tr('пешку'),n:tr('коня'),b:tr('слона'),r:tr('лад
 const coach=createCoach(engine);
 const analyse=coach.analyse;
 let hintPosition=null;
+let shownReport=null;
 const playerPly=()=>playerSide==='w'?1:2;
 function reviewPly(){
   const n=history.length;
@@ -226,6 +227,7 @@ function reviewAt(n){
 $('hint-toggle').onclick=()=>{
   if(online||!training||!lesson)return;
   hintPosition=hintPosition===position?null:position;
+  if(hintPosition){selected=-1;setPlanner(false)}
   refreshLesson();renderBoard();
 };
 $('retry-move').onclick=()=>{
@@ -260,7 +262,7 @@ function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   $('review-game').hidden=online||!result||!timeline[playerPly()];
   if(online||!training){
-    lesson=report=hintPosition=null;
+    lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
     return;
   }
@@ -271,7 +273,12 @@ function refreshLesson(){
   const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
   $('coach').hidden=!report&&!tip;
   $('coach-name').textContent=selectedBot.name+' · '+selectedBot.elo+' Elo';
-  $('review').hidden=!report;
+  if(shownReport!==report){
+    $('coach-why').open=false;
+    shownReport=report;
+  }
+  if(!show)$('hint-why').open=false;
+  $('review').hidden=!report||show;
   $('hint-toggle').hidden=!tip||!!pendingPromotion;
   $('hint-toggle').textContent=show?(ru?'Скрыть':'Hide'):(ru?'Подсказка':'Hint');
   $('hint-toggle').setAttribute('aria-expanded',String(show));
@@ -279,6 +286,15 @@ function refreshLesson(){
   if(report){
     $('grade').textContent=report.grade;
     $('grade').dataset.tone=report.tone;
+    const labels=[];
+    for(const arrow of report.arrows){
+      if(!arrow.label)continue;
+      const item=document.createElement('span');
+      item.className='coach-'+arrow.kind;
+      item.textContent=arrow.label;
+      labels.push(item);
+    }
+    $('coach-key').replaceChildren(...labels);
     $('comment').textContent=(selectedBot.avatar===akiAvatar?'Meow! ':'')+report.text;
     for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
       $(id).hidden=!value;$(id).textContent=value;
@@ -953,6 +969,7 @@ function markSquare(e){
   return x>=0&&x<8&&y>=0&&y<8?y*8+x:-1;
 }
 function drawMarks(){
+  drawCoachArrows();
   planLayer.replaceChildren();
   $('planner-clear').hidden=!marks.size;
   function paint({from,to,color}){
@@ -1114,6 +1131,59 @@ function resolvePlan(){
   if(!p||result||position.turn!==playerSide||history.length!==p.ply+1||position.board[p.from]!==p.piece)return;
   return legalMoves.find(m=>m.from===p.from&&m.to===p.to&&m.promo===p.promo);
 }
+// The last annotation belongs to the player's ply. Don't draw attacks through
+// a piece the bot just moved into the line, or from a piece it has taken.
+function visibleCoachArrows(){
+  if(online||!training||pendingPromotion||premove||plannerOn)return [];
+  if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
+  if(!report||selected>=0||marks.size||hintPosition===position)return [];
+  const n=reviewPly(),frame=timeline[n];
+  if(!frame||frame.analysis!==report)return [];
+  if(n===history.length)return report.arrows;
+  const before=frame.position;
+  return report.arrows.filter(a=>{
+    if(a.kind==='played')return true;
+    if(a.kind==='better')return a.from===frame.lastMove.from||position.board[a.from]===before.board[a.from];
+    if(a.kind==='reply'&&lastMove?.from===a.from&&lastMove.to===a.to)return true;
+    if(position.board[a.from]!==before.board[a.from]||position.board[a.to]!==before.board[a.to])return false;
+    const dx=a.to%8-a.from%8,dy=(a.to>>3)-(a.from>>3);
+    if(dx&&dy&&Math.abs(dx)!==Math.abs(dy))return true;
+    const step=Math.sign(dx)+8*Math.sign(dy);
+    if(!step)return false;
+    for(let i=a.from+step;i!==a.to;i+=step)if(position.board[i])return false;
+    return true;
+  });
+}
+function drawCoachArrows(){
+  const layer=$('coach-layer');
+  layer.replaceChildren();
+  const svg=(tag,attrs)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    return node;
+  };
+  for(const arrow of visibleCoachArrows()){
+    const from=viewIndex(arrow.from),to=viewIndex(arrow.to);
+    const x=from%8*100+50,y=(from>>3)*100+50;
+    const dx=(to%8-from%8)*100,dy=((to>>3)-(from>>3))*100;
+    const idea=arrow.kind==='idea',risk=arrow.kind==='reply'||arrow.kind==='mistake';
+    // In local coordinates the arrowhead points right. For a knight the
+    // short leg ends at its destination, with a rounded elbow on the long leg.
+    const knight=Math.abs(dx*dy)===20000;
+    const ax=knight&&Math.abs(dx)===200?0:dx,ay=knight&&Math.abs(dy)===200?0:dy;
+    const length=Math.hypot(ax,ay);
+    const bend=(ax*dy-ay*dx)/length;
+    const end=length-19,base=end-(idea?21:30),half=idea?14:21;
+    const group=svg('g',{class:'coach-'+arrow.kind,
+      transform:'translate('+x+' '+y+') rotate('+Math.atan2(ay,ax)*180/Math.PI+')'});
+    const start=knight?'M0 '+(Math.sign(bend)*23)+' V'+(bend-Math.sign(bend)*15)+' Q0 '+bend+' 15 '+bend:'M23 0';
+    const line={d:start+' H'+(base+2),stroke:'currentColor','stroke-width':idea?8:13,
+      'stroke-linecap':'round',fill:'none'};
+    if(idea||risk)line['stroke-dasharray']=idea?'3 14':'13 18';
+    group.append(svg('path',line),svg('path',{transform:'translate(0 '+bend+')',d:'M'+base+' -'+half+' L'+end+' 0 L'+base+' '+half+' Z',fill:'currentColor'}));
+    layer.append(group);
+  }
+}
 function renderBoard(){
   const choices=selected>=0&&planning()?futureMoves(selected):legalMoves;
   const children=[],checked=engine.check(position)?position.board.indexOf(position.turn==='w'?'K':'k'):-1;
@@ -1132,10 +1202,6 @@ function renderBoard(){
         button.title=m.ep?tr('Взятие на проходе'):m.castle==='k'?tr('Короткая рокировка'):tr('Длинная рокировка');
       }
     }
-    if(training&&lesson&&hintPosition===position&&!pendingPromotion){
-      if(i===lesson.best.m.from)button.classList.add('tip-from');
-      if(i===lesson.best.m.to)button.classList.add('tip-to');
-    }
     if(i===selected)button.classList.add('selected');
     if(i===checked)button.classList.add('checked');
     if(result&&p?.toLowerCase()==='k'){
@@ -1152,6 +1218,7 @@ function renderBoard(){
     button.addEventListener('click',()=>clickSquare(i));children.push(button);
   }
   boardEl.replaceChildren(...children);
+  drawCoachArrows();
 }
 function renderStatus(){
   $('bot-bar').classList.toggle('active',!result&&position.turn!==playerSide);

@@ -21,7 +21,8 @@
                 <span id="eval-value" class="eval-value">0.0</span>
               </div>
             <div class="board-frame"><div id="board-fx" class="board-fx" aria-hidden="true"></div>
-              <div id="round-clock" hidden role="status" aria-live="polite"></div><svg id="plan-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
+              <div id="round-clock" hidden role="status" aria-live="polite"></div><svg id="coach-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
+              <svg id="plan-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
               <div class="board" id="board" role="group" aria-label="Chessboard" data-ru-aria-label="Шахматная доска"></div>
               <div class="promotion" id="promotion" role="dialog" aria-label="Pawn promotion" data-ru-aria-label="Превращение пешки" hidden></div>
             </div>
@@ -59,14 +60,20 @@
             <div class="coach" id="coach" hidden aria-live="polite">
               <div class="coach-head"><strong id="coach-name"></strong><button id="hint-toggle" type="button" aria-controls="advice" aria-expanded="false" hidden></button></div>
               <div id="review" hidden>
-                <strong id="grade"></strong><p id="comment"></p>
-                <p id="better-line" hidden></p><p id="coach-line" hidden></p>
+                <div class="coach-verdict"><strong id="grade"></strong><span id="coach-key"></span></div>
+                <details id="coach-why">
+                  <summary><span data-ru="Почему?">Why?</span></summary>
+                  <p id="comment"></p>
+                  <p id="better-line" hidden></p><p id="coach-line" hidden></p>
+                </details>
                 <div class="coach-nav">
                   <button type="button" id="retry-move"><span data-ru="Попробовать снова">Try again</span></button>
                   <button type="button" id="coach-next"><span data-ru="Мой следующий ход →">My next move →</span></button>
                 </div>
               </div>
-              <div id="advice" hidden><strong id="speaker"></strong><p id="suggestion"></p></div>
+              <div id="advice" hidden><strong id="speaker"></strong>
+                <details id="hint-why"><summary><span data-ru="Почему этот ход?">Why this move?</span></summary><p id="suggestion"></p></details>
+              </div>
             </div>
             <details id="variant-game-rules" hidden><summary><span data-ru="Модовые фигуры">Custom pieces</span></summary><div id="variant-game-list"></div></details><div class="history-title" id="opening" aria-live="polite"></div>
             <div id="move-nav" role="group" aria-label="Game history" data-ru-aria-label="История партии">

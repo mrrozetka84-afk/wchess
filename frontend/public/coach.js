@@ -43,6 +43,64 @@ export function createCoach(E) {
     return {pos,...analysis};
   }
 
+  // Overlay coordinates are always from White's perspective. The UI rotates
+  // them with the board. Only the two compared moves share the same position.
+  function diagram(pos,actual,best,loss,say) {
+    const after=E.make(pos,actual.m);
+    const arrows=[];
+    function add(kind,m,label){
+      arrows.push({kind,from:m.from,to:m.to,label});
+    }
+    if(loss>=45){
+      add('better',best.m,say('Лучше ','Better ')+E.notation(pos,best.m));
+      if(actual.reply){
+        const r=actual.reply, san=E.notation(after,r);
+        const reason=san.endsWith('#')?say('Мат ','Mate '):san.endsWith('+')?say('Шах ','Check '):
+          captured(after,r)?say('Взятие ','Capture '):say('Ответ ','Reply ');
+        add('reply',r,reason+san);
+      }else add('mistake',actual.m,say('Ничья','Draw'));
+      return arrows;
+    }
+
+    const m=actual.m, from=m.to;
+    add('played',m,'');
+    if(actual.draw)return arrows;
+    if(m.castle){
+      const offset=m.castle==='k'?1:-1;
+      add('idea',{from:m.from+(offset===1?3:-4),to:m.from+offset},say('Рокировка','Castling'));
+      return arrows;
+    }
+    const own={...after,turn:pos.turn,ep:-1};
+    if(E.check(after)){
+      const king=after.board.indexOf(after.turn==='w'?'K':'k');
+      // Royal squares cannot be capture destinations in legal(). Substitute
+      // an enemy target in a copy to find the checker, including discovered checks.
+      const board=after.board.slice();
+      board[king]=after.turn==='w'?'P':'p';
+      const checker=E.legal({...own,board}).find(x=>x.to===king);
+      if(checker)add('idea',checker,say('Шах ','Check ')+E.square(king));
+      return arrows;
+    }
+    const reach=E.legal(own).filter(x=>x.from===from);
+    const targets=reach.filter(x=>after.board[x.to])
+      .sort((a,b)=>E.values[captured(own,b)]-E.values[captured(own,a)]);
+    if(targets.length){
+      const squares=[...new Set(targets.map(x=>x.to))].slice(0,2);
+      for(const to of squares)add('idea',{from,to},say('Атака ','Attack ')+E.square(to));
+    }else if(after.board[from].toLowerCase()==='p'){
+      const step=pos.turn==='w'?-8:8;
+      for(const dx of [-1,1]){
+        const to=from+step+dx;
+        if(Math.abs(to%8-from%8)===1&&to>=0&&to<64&&!after.board[to])
+          add('idea',{from,to},say('Контроль ','Control ')+E.square(to));
+      }
+    }else{
+      for(const x of reach.filter(x=>[27,28,35,36].includes(x.to)&&x.to!==m.from).slice(0,2))
+        add('idea',x,say('Центр ','Center ')+E.square(x.to));
+    }
+    return arrows;
+  }
+
   function feedback(pos,move,lesson,elo,lang) {
     const actual=lesson.ranked.find(item=>same(item.m,move));
     if(!actual) return null;
@@ -61,7 +119,7 @@ export function createCoach(E) {
       if(m.castle)return say('Король уходит из центра, а ладья выходит в игру.','Your king leaves the center and your rook comes into play.');
       if(m.promo)return say('На '+to+' ты превращаешь пешку в '+piece(m.promo)+'.','Your pawn promotes on '+to+' ('+m.promo.toUpperCase()+').');
       if(target)return say('Ты забираешь '+piece(target)+(m.ep?' на проходе':' на '+to)+'.','You take '+piece(target)+(m.ep?' en passant':' on '+to)+'.');
-      if(E.check(after))return say('Шах с '+to+' вынуждает меня защитить короля.','Check from '+to+' forces me to protect my king.');
+      if(E.check(after))return say('Шах вынуждает меня защитить короля.','Check forces me to protect my king.');
       if(E.check(pos))return say('Так ты снимаешь шах.','That gets you out of check.');
       // Only name targets that the moved piece can legally take on its next turn.
       const own={...after,turn:pos.turn,ep:-1};
@@ -114,7 +172,7 @@ export function createCoach(E) {
     if(elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
     if(elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
     return {grade:E.notation(pos,move)+' · '+grade,tone:loss<45?'good':loss<110?'warn':'bad',
-      text,alternative,variation,loss};
+      text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
   }
   return {analyse,feedback};
 }

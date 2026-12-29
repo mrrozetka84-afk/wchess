@@ -47,3 +47,33 @@ test('Coach explains en passant, development, castling and promotion',()=>{
   pos.board[63]='K';pos.board[7]='k';pos.board[8]='P';
   expect(describe(pos,'a8=Q+')).toContain('ферзя');
 });
+
+test('Review arrows show the actual tactical idea and legal alternative',()=>{
+  function arrows(p,san){
+    const report=coach.feedback(p,find(p,san),coach.analyse(p),1200,'ru');
+    return report.arrows.map(a=>[a.kind,E.square(a.from),E.square(a.to)]);
+  }
+  expect(arrows(play('e4 e5'),'Nf3')).toEqual([
+    ['played','g1','f3'],['idea','f3','e5']
+  ]);
+  const p=play('f3 e5'),result=arrows(p,'g4');
+  const best=coach.analyse(p).best.m;
+  expect(result).toEqual([
+    ['better',E.square(best.from),E.square(best.to)],['reply','d8','h4']
+  ]);
+  expect(arrows(play('f3 e5 g4'),'Qh4#')).toEqual([
+    ['played','d8','h4'],['idea','h4','e1']
+  ]);
+  expect(arrows(play('e4 e5 Nf3 Nc6 Bc4 Bc5'),'O-O')).toEqual([
+    ['played','e1','g1'],['idea','h1','f1']
+  ]);
+});
+test('Pawn control arrows stay on the board, including edge files',()=>{
+  for(const san of ['a4','h4','e4']){
+    const p=E.initial(),m=find(p,san);
+    const item={m,score:0};
+    const report=coach.feedback(p,m,{ranked:[item],best:item},400,'en');
+    expect(report.arrows.length).toBe(san==='e4'?3:2);
+    for(const a of report.arrows.slice(1))expect(Math.abs(a.from%8-a.to%8)).toBe(1);
+  }
+});
