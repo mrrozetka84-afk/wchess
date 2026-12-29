@@ -73,7 +73,7 @@ const wemmbuAvatar=squareFace({
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
 const ratings=[
   {elo:1, strength:2400, voice:'aki', name:'Aki',symbol:'A',avatar:akiAvatar},
-  {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
+  {elo:400,voice:'cyn',name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
   {elo:1600,name:'thebotaccount',symbol:'T',avatar:thebotaccountAvatar},
@@ -759,7 +759,7 @@ function say(event,m,victim){
  chatter=[{label,text}];
  said.set(event,ply);
  lastEvent=event;displayTalk();
- if(!online&&!result)voices.play(event);
+ if(!online&&!result)voices.play(event,text);
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
 function react(before,m,previous){
@@ -981,7 +981,11 @@ const gameSound=(()=>{
 const voices=createVoices($('voice-toggle'),gameSound.voiceBus,language);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){voices.stop();victory.clear()}});
 function playEffects(before,m){
-  if(result&&!online)voices.play(result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win');
+  if(result&&!online){
+    const event=result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win';
+    const spoken=selectedBot.voice==='cyn'&&m&&before?.turn===playerSide?chatter.at(-1)?.text:null;
+    voices.play(event,spoken);
+  }
   if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
   else if(m&&before){
     gameSound(m.promo?'promotion':m.castle?'castle':m.ep||before.board[m.to]?'capture':'move');
