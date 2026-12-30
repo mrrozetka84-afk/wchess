@@ -2,6 +2,7 @@ import {createOpponent,waitForHuman,delayFor,pickMove} from './queue-bots.js';
 import { finishers,finisherById } from '../frontend/public/finishers.js';
 import { renameAccount, renameTerms, normalizeName } from './profile.js';
 import { validAvatar, adminAvatar } from '../frontend/public/avatars.js';
+import { adminDashboard, playerKey } from './admin.js';
 import { summarize } from './stats.js';
 import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
@@ -97,6 +98,17 @@ export function service(db, repo, days=30) {
   const activeFinisher=ownedFinishers.includes(equipped)?equipped:null;
   const meta=profile(owner);
   return {ownedFinishers,activeFinisher,avatar:meta?.avatar??0,...renameTerms(meta),elo:owner.startsWith('Guest#')?null:rating(owner),balance:earned-spent-(meta?.rename_spent??0),ownedSkins,activeSkin:ownedSkins.includes(selection)?selection:defaultSkin};
+ }
+ function grantAdminItems(owner,operation,now){
+   const fx=operation==='finishers';
+   let amount=0,credit=0;
+   for(const item of fx?finishers:skins){
+     if(!item.price)continue;
+     const result=run('INSERT OR IGNORE INTO skin_purchases(owner,skin,amount,purchased_at) VALUES(?,?,?,?)',
+       owner,(fx?'fx:':'')+item.id,item.price,now);
+     if(result.changes){amount++;credit+=item.price}
+   }
+   return {amount,credit};
  }
  // Local bot games supply a move list, never a coin amount.
  function botReward(owner,d){
@@ -298,6 +310,52 @@ export function service(db, repo, days=30) {
      });
      cookie('wc',next,lifetime);
    }
+   if(a==='adminDashboard'||a==='adminManage'){
+     if(!name)fail('Войди в аккаунт',401);
+     return transaction(db,()=>{
+       const slot=adminSlot(name);
+       if(!slot)fail('Нет прав администратора',403);
+       if(d.expectedName!==name)fail('Профиль изменился, открой его заново',409);
+       if(a==='adminDashboard'){
+         const search=typeof d.search==='string'?d.search.trim().toLowerCase():'';
+         const page=d.page??0;
+         if(search.length>24||!Number.isSafeInteger(page)||page<0)fail('Неверный поиск');
+         return adminDashboard(db,search,page);
+       }
+       const {request,operation,target,key}=d;
+       if(typeof request!=='string'||!/^[a-f0-9]{32}$/.test(request))fail('Неверный номер операции');
+       if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof target!=='string'||normalizeName(target)!==target)fail('Неверный игрок');
+       if(!['coins','rating','skins','finishers','avatar','rename'].includes(operation))fail('Неизвестная операция');
+       if(operation==='coins'&&(!Number.isSafeInteger(d.amount)||d.amount<1||d.amount>100000))fail('Укажи от 1 до 100 000 Wcoin');
+       if(operation==='rating'&&(!Number.isSafeInteger(d.amount)||d.amount<0||d.amount>10000))fail('Укажи рейтинг от 0 до 10000');
+       const prior=one('SELECT * FROM admin_player_events WHERE request=?',request);
+       if(prior){
+         if(prior.slot!==slot||prior.target!==target||prior.target_key!==key||prior.operation!==operation||
+           (['coins','rating'].includes(operation)&&prior.amount!==d.amount))fail('Номер операции уже занят',409);
+         return {ok:true};
+       }
+       const user=repo.user(target);
+       if(!user||playerKey(target,user.salt)!==key)fail('Аккаунт изменился, обнови список игроков',409);
+       const now=Date.now();
+       let amount=0,credit=0;
+       if(operation==='coins'){
+         amount=credit=d.amount;
+         if(wallet(target).balance+amount>1000000000)fail('Достигнут лимит баланса');
+       }else if(operation==='rating'){
+         amount=d.amount;
+         run('INSERT INTO ratings(name,elo) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET elo=excluded.elo',target,amount);
+       }else if(operation==='avatar'){
+         run('UPDATE player_profiles SET avatar=0 WHERE name=?',target);
+       }else if(operation==='rename'){
+         run('UPDATE player_profiles SET free_renamed_at=0 WHERE name=?',target);
+       }else{
+         ({amount,credit}=grantAdminItems(target,operation,now));
+       }
+       if(credit)run('INSERT INTO coin_rewards VALUES(?,?,?)','admin:manage:'+request,target,credit);
+       run('INSERT INTO admin_player_events VALUES(?,?,?,?,?,?,?,?)',request,slot,name,target,key,operation,amount,now);
+       return {ok:true};
+     });
+   }
    if(a==='adminSelf'){
      if(!name)fail('Войди в аккаунт',401);
      return transaction(db,()=>{
@@ -323,13 +381,7 @@ export function service(db, repo, days=30) {
            run('UPDATE player_profiles SET free_renamed_at=0 WHERE name=?',name);
          }else{
            // Record normal purchase prices and offset only newly granted items.
-           const fx=operation==='finishers';
-           for(const item of fx?finishers:skins){
-             if(!item.price)continue;
-             const result=run('INSERT OR IGNORE INTO skin_purchases(owner,skin,amount,purchased_at) VALUES(?,?,?,?)',
-               name,(fx?'fx:':'')+item.id,item.price,now);
-             if(result.changes){amount++;credit+=item.price}
-           }
+           ({amount,credit}=grantAdminItems(name,operation,now));
          }
          if(credit)run('INSERT INTO coin_rewards VALUES(?,?,?)','admin:'+request,name,credit);
          run('INSERT INTO admin_events VALUES(?,?,?,?,?)',request,slot,operation,amount,now);

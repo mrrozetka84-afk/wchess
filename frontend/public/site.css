@@ -693,6 +693,57 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #admin-history li{display:flex;justify-content:space-between;align-items:baseline;gap:4px;flex-wrap:wrap;padding:4px 0}
 #admin-history time{font-variant-numeric:tabular-nums;color:var(--muted)}
 
+#admin-dashboard{width:min(960px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:0;margin:auto;border:1px solid #3a4e66;border-radius:15px;background:var(--bg);color:var(--ink);overflow:auto;box-shadow:0 24px 80px #0008}
+#admin-dashboard::backdrop{background:#050910c9;backdrop-filter:blur(3px)}
+.admin-dashboard-header{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:18px 24px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.admin-dashboard-header small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.admin-dashboard-header h2{font-size:23px;margin:2px 0 0}
+.admin-dashboard-actions{display:flex;gap:8px;align-items:center}
+#admin-close{font-size:24px;line-height:1;min-width:42px}
+.admin-dashboard-content{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 24px 26px}
+.admin-dashboard-content>section{min-width:0}
+.admin-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.admin-overview>div{min-width:0;display:grid;gap:7px;padding:14px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+.admin-overview span{font-size:12px;color:var(--muted);line-height:1.3}
+.admin-overview strong{font-size:clamp(18px,3vw,27px);letter-spacing:-.5px;color:#b4d7ff;overflow-wrap:anywhere}
+.admin-dashboard-tabs{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-dashboard-tabs button{min-width:0;overflow-wrap:anywhere}
+#admin-dashboard-status{color:var(--accent);font-size:13px;min-height:1em}
+#admin-dashboard-status:empty{display:none}
+#admin-dashboard [hidden]{display:none}
+#admin-dashboard h3{font-size:16px;margin:0 0 10px}
+.admin-dashboard-search{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+#lobby #admin-dashboard input{margin:0;min-width:0;width:100%}
+.admin-dashboard-search button{flex:none}
+.admin-table-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:9px}
+.admin-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;white-space:nowrap}
+.admin-table th{padding:10px 12px;color:var(--muted);background:var(--panel);font-weight:600}
+.admin-table td{padding:10px 12px;border-top:1px solid var(--rule)}
+.admin-table tr:has(.admin-player-select[aria-pressed=true]){background:#223a51}
+.admin-table td:first-child{max-width:260px}
+.admin-player-select{display:flex;gap:8px;align-items:center;text-align:left;color:var(--ink);min-height:34px;width:100%}
+.admin-player-select:hover{color:var(--accent)}
+.admin-player-select .avatar{width:30px;height:30px}
+.admin-player-select span:not(.avatar){overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.admin-badge{background:#3e4f65;color:#ffda8b;border-radius:4px;padding:3px 5px;font-size:10px}
+.admin-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);margin-top:10px}
+#admin-player-editor{display:grid;gap:12px;margin-top:16px;padding:16px;background:var(--panel);border:1px solid #405572;border-radius:10px}
+.admin-editor-heading{display:flex;align-items:center;gap:12px}
+.admin-editor-heading .avatar{width:44px;height:44px}
+.admin-editor-heading h3{margin:0!important;overflow-wrap:anywhere}
+.admin-editor-heading small{color:var(--muted)}
+#admin-player-editor form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0}
+#admin-player-editor form label{grid-column:1/-1;font-size:13px;color:var(--muted)}
+@media(max-width:600px){
+  .admin-dashboard-header{padding:12px;gap:6px;flex-wrap:wrap}
+  .admin-dashboard-header h2{font-size:18px}
+  .admin-dashboard-content{padding:12px}
+  .admin-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .admin-overview>div{padding:10px}
+  .admin-table th,.admin-table td{padding:8px}
+  .admin-pagination small{text-align:center}
+}
+
 #profile-tabs[hidden],#profile-settings[hidden],#player-stats[hidden],#stats-history[hidden],#player-stats small[hidden]{display:none}
 #lobby #profile-tabs button{margin:0;min-height:42px}
 #profile-tabs{margin:12px 0;background:var(--bg);border:1px solid var(--rule)}

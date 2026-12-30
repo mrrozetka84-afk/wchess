@@ -4,7 +4,7 @@ export const pages = Object.freeze({
 });
 export const groups = {
   auth: ['register', 'login', 'logout'],
-  admin: ['adminSelf'],
+  admin: ['adminSelf','adminDashboard','adminManage'],
   account: ['inbox','changeNick','setAvatar'],
   games: ['state', 'create', 'join', 'move', 'resign', 'claim', 'cancel', 'findMatch', 'matchStatus', 'cancelSearch', 'setRules'],
   social: ['friends', 'invite', 'befriend', 'unlink', 'challenge', 'decline', 'duel', 'watch'],

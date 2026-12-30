@@ -67,3 +67,44 @@ test('Both admins have separate balances and logs. Grants retry safely and unloc
     expect(fx.stats.earned).toBe(0);
   }finally{db.close()}
 });
+
+test('Admin dashboard and player actions require permission, preserve balances and record one audit event per request',async()=>{
+  const {db,call}=setup(['gracify','mittens','other']);
+  try{
+    await expect(call('other','adminDashboard',{expectedName:'other'})).rejects.toThrow();
+    const dashboard=await call('gracify','adminDashboard',{expectedName:'gracify',search:'oth'});
+    expect(dashboard.overview.players).toBe(3);
+    expect(dashboard.matching).toBe(1);
+    const player=dashboard.players[0];
+    expect(player.name).toBe('other');
+    expect(player.salt).toBeUndefined();
+    expect(player.pw).toBeUndefined();
+    expect(player.balance).toBe(0);
+    const manage=(operation,request,amount,extra={})=>call('gracify','adminManage',{
+      expectedName:'gracify',target:'other',key:player.key,operation,request:request.repeat(32),amount,...extra
+    });
+    await expect(call('other','adminManage',{expectedName:'other',target:'other',key:player.key,operation:'coins',request:'a'.repeat(32),amount:100})).rejects.toThrow();
+    await expect(manage('coins','a',100,{key:'0'.repeat(64)})).rejects.toThrow();
+    await manage('coins','a',100);
+    await manage('coins','a',100);
+    await expect(manage('coins','a',200)).rejects.toThrow();
+    await manage('rating','b',1234);
+    await call('other','setAvatar',{expectedName:'other',avatar:23});
+    await manage('avatar','c');
+    await manage('skins','d');
+    await manage('finishers','e');
+    await manage('rename','f');
+    const state=await call('other','state');
+    expect(state.balance).toBe(100);
+    expect(state.elo).toBe(1234);
+    expect(state.avatar).toBe(0);
+    expect(state.ownedSkins).toContain('diamond');
+    expect(state.ownedFinishers).toContain('bones');
+    expect(state.stats.earned).toBe(0);
+    const updated=await call('mittens','adminDashboard',{expectedName:'mittens'});
+    expect(updated.overview.balance).toBe(100);
+    expect(updated.history.filter(event=>event.target==='other')).toHaveLength(6);
+    expect(updated.history.every(event=>event.actor==='gracify')).toBe(true);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  }finally{db.close()}
+});

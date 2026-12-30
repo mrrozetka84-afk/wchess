@@ -48,6 +48,7 @@
     <details id="admin-panel" hidden>
       <summary><span data-ru="Админ-панель">Admin panel</span><strong id="admin-balance"></strong><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
       <div class="admin-body">
+        <button type="button" class="action primary" id="admin-open-dashboard" data-ru="Открыть панель управления">Open control panel</button>
         <form id="admin-form">
           <label for="admin-amount" data-ru="Начислить себе Wcoin">Add Wcoin to my balance</label>
           <input id="admin-amount" type="number" min="1" max="100000" step="1" value="1000" required inputmode="numeric"/>
@@ -65,6 +66,58 @@
         </section>
       </div>
     </details>
+    <dialog id="admin-dashboard" aria-labelledby="admin-dashboard-title">
+      <header class="admin-dashboard-header">
+        <div><small data-ru="Управление Wchess">Wchess administration</small><h2 id="admin-dashboard-title" data-ru="Панель управления">Control panel</h2></div>
+        <div class="admin-dashboard-actions"><button type="button" class="action" id="admin-refresh" data-ru="Обновить">Refresh</button><button type="button" class="action" id="admin-close" aria-label="Close" data-ru-aria-label="Закрыть">×</button></div>
+      </header>
+      <div class="admin-dashboard-content">
+        <div class="admin-overview" aria-label="Overview" data-ru-aria-label="Сводка">
+          <div><span data-ru="Аккаунты">Accounts</span><strong id="admin-total-players">—</strong></div>
+          <div><span data-ru="Действующие входы">Valid sign-ins</span><strong id="admin-total-signedIn">—</strong></div>
+          <div><span data-ru="В поиске игры">Matchmaking</span><strong id="admin-total-searching">—</strong></div>
+          <div><span data-ru="Активные партии">Live games</span><strong id="admin-total-live">—</strong></div>
+          <div><span data-ru="Завершённые партии">Finished games</span><strong id="admin-total-finished">—</strong></div>
+          <div><span data-ru="Wcoin на счетах игроков">Player Wcoin balances</span><strong id="admin-total-balance">—</strong></div>
+        </div>
+        <nav class="shop-tabs admin-dashboard-tabs" aria-label="Control panel sections" data-ru-aria-label="Разделы панели управления">
+          <button type="button" data-admin-tab="players" aria-pressed="true" data-ru="Игроки">Players</button>
+          <button type="button" data-admin-tab="games" aria-pressed="false" data-ru="Партии">Games</button>
+          <button type="button" data-admin-tab="history" aria-pressed="false" data-ru="Журнал">Activity log</button>
+        </nav>
+        <p id="admin-dashboard-status" role="status" aria-live="polite"></p>
+        <button type="button" class="action" id="admin-retry" hidden data-ru="Повторить неподтверждённую операцию">Retry unconfirmed action</button>
+        <section data-admin-section="players">
+          <form id="admin-search-form" class="admin-dashboard-search">
+            <input id="admin-search" type="search" maxlength="24" placeholder="Search by username" data-ru-placeholder="Поиск по нику" aria-label="Search by username" data-ru-aria-label="Поиск по нику" />
+            <button type="submit" class="action" data-ru="Найти">Search</button>
+          </form>
+          <div class="admin-table-wrap">
+            <table class="admin-table"><thead><tr><th data-ru="Игрок">Player</th><th>Elo</th><th>Wcoin</th><th data-ru="Партии">Games</th><th data-ru="Активность">Activity</th></tr></thead><tbody id="admin-players"></tbody></table>
+          </div>
+          <div class="admin-pagination"><button type="button" id="admin-previous" class="action" data-ru="Назад">Previous</button><small id="admin-page-label"></small><button type="button" id="admin-next" class="action" data-ru="Далее">Next</button></div>
+          <section id="admin-player-editor" hidden>
+            <div class="admin-editor-heading"><span class="avatar" id="admin-target-avatar"></span><div><h3 id="admin-target-name"></h3><small id="admin-target-stats"></small></div></div>
+            <form id="admin-player-coins"><label for="admin-player-amount" data-ru="Начислить Wcoin">Grant Wcoin</label><input type="number" id="admin-player-amount" min="1" max="100000" value="1000" required/><button type="submit" class="action primary" data-ru="Начислить">Grant</button></form>
+            <form id="admin-player-rating"><label for="admin-player-elo" data-ru="Установить рейтинг Elo">Set Elo rating</label><input type="number" id="admin-player-elo" min="0" max="10000" required/><button type="submit" class="action" data-ru="Сохранить">Save</button></form>
+            <div class="admin-tools admin-player-tools">
+              <button type="button" class="action" data-manage-player="skins" data-ru="Выдать все скины">Grant all skins</button>
+              <button type="button" class="action" data-manage-player="finishers" data-ru="Выдать все добивания">Grant all finishers</button>
+              <button type="button" class="action" data-manage-player="avatar" data-ru="Сбросить аватарку">Reset avatar</button>
+              <button type="button" class="action" data-manage-player="rename" data-ru="Вернуть бесплатную смену ника">Restore free rename</button>
+            </div>
+          </section>
+        </section>
+        <section data-admin-section="games" hidden>
+          <h3 data-ru="Активные партии (до 12)">Live games (up to 12)</h3>
+          <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th data-ru="Комната">Room</th><th data-ru="Белые">White</th><th data-ru="Чёрные">Black</th><th data-ru="Ходы">Moves</th><th data-ru="Режим">Mode</th></tr></thead><tbody id="admin-games"></tbody></table></div>
+        </section>
+        <section data-admin-section="history" hidden>
+          <h3 data-ru="Последние 40 операций администраторов">Latest 40 admin actions</h3>
+          <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th data-ru="Когда">When</th><th data-ru="Администратор">Admin</th><th data-ru="Игрок">Player</th><th data-ru="Действие">Action</th></tr></thead><tbody id="admin-activity"></tbody></table></div>
+        </section>
+      </div>
+    </dialog>
     <small id="profile-message" role="status" aria-live="polite"></small>
   </div>
   <section id="player-stats" hidden>

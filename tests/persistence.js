@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { remoteService, importDatabase, connectRemote } from '../backend/remote.js';
 import { openDatabase, transaction } from '../backend/database.js';
 import { service } from '../backend/service.js';
@@ -19,7 +20,10 @@ export async function persistence(Database,repository) {
   const ctx={cookies,cookie:(k,v)=>cookies[k]=v};
   await assert.rejects(connectRemote({TURSO_DATABASE_URL:'libsql://invalid.test'}));
   const source=openDatabase(Database,':memory:');
+  const adminContext={cookies:{wc:'admin-token'},cookie:()=>{}};
   try {
+    source.prepare('INSERT INTO users VALUES(?,?,?)').run('gracify','admin-salt','test-password');
+    source.prepare('INSERT INTO sessions VALUES(?,?,?)').run(createHash('sha256').update('admin-token').digest('hex'),'gracify',Date.now()+600000);
     await service(source,repository(source))({action:'register',name,password},ctx);
     source.exec("INSERT INTO coin_rewards VALUES('initial','persist',100)");
     source.exec("INSERT INTO ratings VALUES('persist',1128)");
@@ -65,6 +69,16 @@ export async function persistence(Database,repository) {
     await server.close();
     server=await start();
     assert.equal((await run('inbox')).name,'retry');
+    const adminCall=(action,data={})=>server.handle({action,expectedName:'gracify',...data},adminContext);
+    const {players}=await adminCall('adminDashboard',{search:name});
+    const grant={target:name,key:players[0].key,operation:'coins',amount:25,request:'a'.repeat(32)};
+    await adminCall('adminManage',grant);
+    await server.close();
+    server=await start();
+    await adminCall('adminManage',grant);
+    const dashboard=await adminCall('adminDashboard',{search:name});
+    assert.equal(dashboard.players[0].balance,bought.balance+25);
+    assert.equal(dashboard.history.filter(event=>event.target===name&&event.operation==='coins').length,1);
   } finally {
     await server.close();
     store.close();

@@ -1,6 +1,7 @@
 import { finishers } from './finishers.js';
 import { createFinishers,paintFinisher } from './finisher-fx.js';
 import { avatars, validAvatar, adminAvatar, paintAvatar } from './avatars.js';
+import { createAdminDashboard } from './admin-dashboard.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
 import { attachGrade, assessMove } from './move-grades.js';
@@ -1694,6 +1695,7 @@ const spectator=createSpectator(engine,$,(type,side,id)=>chessPiece(type,side,vi
 let watching='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;
 function stopOnline(){
+ adminDashboard.close();
  profileOpen=false;
  variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
  if(searching||searchRequested){
@@ -1769,7 +1771,11 @@ function showStats(stats){
  filter.onchange();
 }
 let profileTerms=null;
+const adminDashboard=createAdminDashboard($,language,()=>profileOpen&&profileTerms?.admin&&profileTerms.name===account?account:'',()=>{
+ if(!awaiting&&profileOpen)requestRoom('state');
+});
 function clearAdmin(){
+ adminDashboard.close();
  $('admin-panel').hidden=true;
  $('admin-panel').open=false;
  $('admin-status').textContent=$('admin-balance').textContent='';
