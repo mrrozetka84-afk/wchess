@@ -645,6 +645,7 @@ function showPage(page, push=true){
   cancelBot();
   game.hidden=true;
   single.hidden=page!=='singleplayer';
+  if(page==='singleplayer')renderBotArchive();
   $('shop').hidden=page!=='shop';
   panel.hidden=page==='shop'||page==='home'||page==='singleplayer'||page==='sandbox';
   if(page==='shop')checkInbox();
@@ -884,6 +885,73 @@ function react(before,m,previous){
 }
 
 let botRound=null;
+const botArchiveKey='wchess.botArchive.v1';
+function readBotArchive(){
+  try{
+    const data=JSON.parse(localStorage.getItem(botArchiveKey));
+    if(Array.isArray(data?.recent))return data;
+  }catch{}
+  return {recent:[],pinned:null};
+}
+let botArchive=readBotArchive();
+const archiveText=(en,ru)=>language==='ru'?ru:en;
+function updateBotArchive(next){
+  botArchive=next;
+  try{localStorage.setItem(botArchiveKey,JSON.stringify(next));return true}catch{return false}
+}
+function archiveBotGame(){
+  if(online||reviewMode||!botRound||botRound.archived||!result)return;
+  botRound.archived=true;
+  const entry={id:botRound.id,bot:selectedBot.name,side:playerSide,playedAt:Date.now(),result,
+    moves:timeline.slice(1).map(({lastMove:{from,to,promo},grade})=>({from,to,promo,grade}))};
+  const saved=updateBotArchive({...botArchive,recent:[entry,...botArchive.recent].slice(0,3)});
+  if(!saved)$('bot-archive-status').textContent=archiveText('Browser storage unavailable. Games will be lost when you close this page.','Хранилище браузера недоступно. Партии пропадут после закрытия страницы.');
+}
+function openArchivedGame(entry){
+  const bot=ratings.find(bot=>bot.name===entry.bot);
+  if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
+  let pos=engine.initial();
+  const frames=[{position:pos,key:engine.key(pos)}];
+  for(const move of entry.moves){
+    const legal=engine.legal(pos),played=legal.find(m=>m.from===move.from&&m.to===move.to&&m.promo===move.promo);
+    if(!played){$('bot-archive-status').textContent=archiveText('This game could not be opened.','Не удалось открыть эту партию.');return}
+    const san=engine.notation(pos,played,legal);
+    pos=engine.make(pos,played);
+    frames.push({position:pos,lastMove:played,san,key:engine.key(pos),grade:move.grade});
+  }
+  playerSide=entry.side;
+  startGame(bot,true);stopClock();cancelBot();botRound=null;
+  reviewMode=true;lossMenuDismissed=true;
+  timeline=frames.map(frame=>({...frame,chatter:[],said:new Map()}));
+  timeline.at(-1).result=entry.result;
+  ({position,lastMove,result}=timeline[0]);
+  keys=[timeline[0].key];legalMoves=engine.legal(position);
+  setMode(true);
+  goToMove(entry.moves.length);
+}
+function renderBotArchive(){
+  for(const [id,entries] of [['bot-pinned',botArchive.pinned?[botArchive.pinned]:[]],['bot-recent',botArchive.recent]]){
+    const list=$(id);list.replaceChildren();
+    if(!entries.length){list.textContent=archiveText('No games yet.','Пока нет партий.');continue}
+    for(const entry of entries){
+      const row=document.createElement('div');row.className='bot-archive-row';
+      const info=document.createElement('span');
+      const outcome=entry.result.winner===entry.side?archiveText('Win','Победа'):entry.result.winner?archiveText('Loss','Поражение'):archiveText('Draw','Ничья');
+      info.textContent=entry.bot+' · '+outcome+' · '+new Date(entry.playedAt).toLocaleString(language,{dateStyle:'short',timeStyle:'short'});
+      const open=document.createElement('button');open.className='action';open.textContent=archiveText('Review','Разбор');open.onclick=()=>openArchivedGame(entry);
+      const pin=document.createElement('button');pin.className='action';
+      const pinned=botArchive.pinned?.id===entry.id;
+      pin.textContent=pinned?archiveText('Unpin','Открепить'):archiveText('Pin','Закрепить');
+      pin.onclick=()=>{
+        if(!pinned&&botArchive.pinned&&!confirm(archiveText('Replace the pinned game?','Заменить закреплённую партию?')))return;
+        const saved=updateBotArchive({...botArchive,pinned:pinned?null:entry});
+        $('bot-archive-status').textContent=saved?'':archiveText('Could not save to browser storage.','Не удалось сохранить в браузере.');
+        renderBotArchive();
+      };
+      row.append(info,open,pin);list.append(row);
+    }
+  }
+}
 const fileWallet=location.protocol==='file:';
 function showBalance(data){
  const label=data.name||data.guest;
@@ -1604,7 +1672,7 @@ function renderPromotion(){
   el.replaceChildren(label,choices,cancel);choices.children[0].focus?.();
 }
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
-function render(){refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
+function render(){archiveBotGame();refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
 function clickSquare(i){
   if(reviewMode||replaySkipping||moveSending||clockActive||plannerOn)return;
   if(planning()){planSquare(i);return}

@@ -1,4 +1,10 @@
 /* Layout and navigation */
+.bot-archive{margin:24px 0;padding:16px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
+.bot-archive h2{font-size:20px}
+.bot-archive h3{font-size:15px;margin:16px 0 7px}
+.bot-archive p,.bot-archive>div{color:var(--muted);font-size:13px}
+.bot-archive-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
+.bot-archive-row span{flex:1 1 170px;color:var(--ink)}
 :root {
   color-scheme:dark;
   --bg:#0d1119;--panel:#151c27;--raised:#242e3c;--rule:#2b3747;
