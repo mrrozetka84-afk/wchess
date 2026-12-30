@@ -39,7 +39,7 @@ export function snapshot(Database, source, target) {
   const db = new Database(source, {readonly:true, readOnly:true});
   try {
     const version=db.prepare('PRAGMA user_version').get().user_version;
-    if (version < 1 || version > 7) throw Error('Unrecognized Wchess database');
+    if (version < 1 || version > 8) throw Error('Unrecognized Wchess database');
     db.prepare('SELECT name, salt, pw FROM users LIMIT 0').all();
     db.prepare('SELECT token, name, expires FROM sessions LIMIT 0').all();
     db.prepare('VACUUM INTO ?').run(tmp);

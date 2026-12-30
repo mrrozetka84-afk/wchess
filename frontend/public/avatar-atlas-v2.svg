@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1008" height="1008" viewBox="0 0 1008 1008">
+  <defs>
+    <linearGradient id="bg" x2=".8" y2="1"><stop stop-color="#34465d"/><stop offset="1" stop-color="#202b3d"/></linearGradient>
+    <g id="tile" stroke="none"><rect width="168" height="168" fill="url(#bg)"/><circle cx="84" cy="84" r="64" fill="#fff" opacity=".045"/></g>
+    <g id="king"><path d="M76 25h16v14h14v15H92v15c27 1 33 20 12 40l-2 15h15v18H51v-18h15l-2-15C43 89 49 70 76 69V54H62V39h14z"/><path fill="none" stroke="currentColor" d="M68 110h32M61 130h46"/></g>
+    <g id="queen"><path d="M36 45l25 26 23-37 23 37 25-26-13 49-17 17v13h15v18H51v-18h15v-13L49 94z"/><circle cx="36" cy="42" r="7"/><circle cx="84" cy="31" r="7"/><circle cx="132" cy="42" r="7"/><path fill="none" stroke="currentColor" d="M55 96h58M61 130h46"/></g>
+    <g id="rook"><path d="M46 32h20v20h10V32h16v20h10V32h20v36l-19 14v37h14v23H51v-23h14V82L46 68z"/><path fill="none" stroke="currentColor" d="M66 83h36M59 126h50"/></g>
+    <g id="bishop"><path d="M84 27c-9 18-33 29-33 54 0 16 11 27 18 31v12H51v18h66v-18H99v-12c7-4 18-15 18-31 0-25-24-36-33-54z"/><circle cx="84" cy="24" r="7"/><path fill="none" stroke="currentColor" d="M99 51 78 78M69 112h30M61 130h46"/></g>
+    <g id="knight"><path d="M61 34l10 14 20-17 2 22c34 16 36 43 22 70h9v19H48v-19h12c8-18 25-28 27-42l-19 14-24 3-10-18 25-27z"/><circle cx="74" cy="66" r="4" fill="#14202d" stroke="none"/><path fill="none" stroke="currentColor" d="M68 123h44"/></g>
+    <g id="pawn"><circle cx="84" cy="52" r="23"/><path d="M67 74h34l-4 15c-1 15 4 22 15 34h9v19H47v-19h9c11-12 16-19 15-34z"/><path fill="none" stroke="currentColor" d="M62 124h44"/></g>
+    <g id="crown"><path fill="#e9b75c" d="M31 49l28 24 25-40 25 40 28-24-14 68H45z"/><path fill="#f4d48b" d="M45 117h78v16H45z"/><path fill="#ef8b87" d="m84 82 12 13-12 13-12-13z"/><circle cx="31" cy="47" r="6" fill="#f8db8c"/><circle cx="84" cy="31" r="6" fill="#f8db8c"/><circle cx="137" cy="47" r="6" fill="#f8db8c"/></g>
+    <g id="diamond"><path d="M49 45h70l22 27-57 64-57-64z" fill="#66c2d4"/><path d="M49 45l16 27 19 64 19-64 16-27M27 72h114M65 72l19-27 19 27" stroke="#287a99" stroke-width="4" fill="none"/><path d="M49 45h70l22 27H27z" fill="#fff" opacity=".2" stroke="none"/></g>
+    <g id="lightning"><path d="M89 27 39 91h40l-9 50 60-72H91l20-42z" fill="#f5ca68"/><path d="m89 27-29 52h33l-13 44 50-54H91l20-42z" fill="#e6a34c" stroke="none"/></g>
+    <g id="snow" fill="none" stroke="#b9e5ee" stroke-width="7"><path d="M84 28v112M36 56l96 56M36 112l96-56M68 43l16 13 16-13M68 125l16-13 16 13M37 76l19-8-2-20M114 120l-2-20 19-8M37 92l19 8-2 20M114 48l-2 20 19 8"/></g>
+    <g id="moon"><path d="M105 31a58 58 0 1 0 32 78A49 49 0 0 1 105 31z" fill="#e6ddbd"/><path d="M125 36v14m-7-7h14M112 67v8m-4-4h8" stroke="#f5d98a" stroke-width="3"/><circle cx="59" cy="91" r="7" fill="#c4b99c" stroke="none"/><circle cx="74" cy="115" r="4" fill="#c4b99c" stroke="none"/></g>
+    <g id="sun"><path d="M84 24v13m0 94v13M24 84h13m94 0h13M42 42l10 10m64 64 10 10M42 126l10-10m64-64 10-10" stroke="#f5cb73" stroke-width="8"/><circle cx="84" cy="84" r="37" fill="#e9a64d"/><circle cx="78" cy="77" r="23" fill="#f3c86d" stroke="none"/></g>
+    <g id="star"><path d="m84 26 18 36 42 6-30 30 7 44-37-20-37 20 7-44-30-30 42-6z" fill="#f2c76b"/><path d="M84 26v68L24 68l42-6zM84 94l37 48-37-20-37 20z" fill="#ffdfa0" stroke="none"/></g>
+    <g id="cat"><path fill="#c28b65" d="M34 30l34 22q16-6 32 0l34-22-6 52q12 48-44 56-56-8-44-56z"/><path fill="#edc5a2" stroke="none" d="M43 44l22 17-23 12zm82 0-22 17 23 12zM59 104q25-13 50 0-2 21-25 24-23-3-25-24"/><path stroke="#182333" fill="none" d="M52 89h12m40 0h12m-37 19 5 4 5-4"/></g>
+    <g id="fox"><path fill="#dc844d" d="M28 35l42 20h28l42-20-9 52-47 48-47-48z"/><path fill="#f4d5ad" stroke="none" d="M38 82l46 22 46-22-15 23-31 28-31-28z"/><path fill="#f4b38a" stroke="none" d="M39 47l23 15-16 12zm90 0-23 15 16 12z"/><path d="M54 83l13 5m34 0 13-5" fill="none"/><path d="M77 111h14l-7 8z" fill="#182333"/></g>
+    <g id="wolf"><path fill="#8e9db0" d="M30 30l36 27h36l36-27-7 53 9 18-20 4-36 33-36-33-20-4 9-18z"/><path fill="#c7d1df" stroke="none" d="M42 44l21 19-18 10zm84 0-21 19 18 10zM46 99l38 8 38-8-38 35z"/><path d="M54 82l15 5m30 0 15-5" fill="none"/><path d="M76 108h16l-8 9z" fill="#182333"/></g>
+    <g id="owl"><path d="M34 34l28 15 22-7 22 7 28-15-7 40q17 61-43 65-60-4-43-65z" fill="#a27c58"/><circle cx="60" cy="82" r="24" fill="#e8cba1"/><circle cx="108" cy="82" r="24" fill="#e8cba1"/><circle cx="60" cy="82" r="8" fill="#26313e"/><circle cx="108" cy="82" r="8" fill="#26313e"/><path d="m84 88 11 14-11 13-11-13z" fill="#edbe65"/></g>
+    <g id="frog"><path d="M43 73a22 22 0 0 1 38-18h6a22 22 0 0 1 38 18q21 14 14 35-7 29-55 29t-55-29q-7-21 14-35z" fill="#75a86e"/><ellipse cx="64" cy="69" rx="15" ry="17" fill="#d7e7b3"/><ellipse cx="104" cy="69" rx="15" ry="17" fill="#d7e7b3"/><circle cx="64" cy="69" r="6" fill="#293b37"/><circle cx="104" cy="69" r="6" fill="#293b37"/><path d="M50 103q34 25 68 0" stroke="#38574c" fill="none"/><path d="M54 120q30 12 60 0" stroke="#a7c48b" fill="none"/></g>
+    <g id="penguin"><path d="M84 34c-30 0-43 31-43 55l-9 23 20 1 9 20h46l9-20 20-1-9-23c0-24-13-55-43-55z" fill="#63768d"/><path d="M84 63c-19-14-34-1-34 26 0 27 15 39 34 39s34-12 34-39c0-27-15-40-34-26z" fill="#ebdfcb" stroke="none"/><circle cx="69" cy="71" r="5" fill="#243440" stroke="none"/><circle cx="99" cy="71" r="5" fill="#243440" stroke="none"/><path d="M74 83h20l-10 12zM54 130h21v9H50zm39 0h21l4 9H93z" fill="#eab96c"/></g>
+    <g id="robot"><path d="M84 48V32" stroke="#9fb3c8" stroke-width="7"/><circle cx="84" cy="29" r="7" fill="#e5bc6b"/><rect x="32" y="49" width="104" height="82" rx="19" fill="#8da4b9"/><rect x="46" y="68" width="76" height="38" rx="10" fill="#33465f"/><rect x="59" y="79" width="12" height="15" rx="4" fill="#9ee3e5" stroke="none"/><rect x="97" y="79" width="12" height="15" rx="4" fill="#9ee3e5" stroke="none"/><path d="M73 118h22" stroke="#526b82"/></g>
+    <g id="ghost"><path d="M39 80a45 45 0 0 1 90 0v48l-15-11-15 13-15-13-15 13-15-13-15 11z" fill="#d6e0ef"/><ellipse cx="69" cy="80" rx="5" ry="9" fill="#26374e" stroke="none"/><ellipse cx="99" cy="80" rx="5" ry="9" fill="#26374e" stroke="none"/><path d="M79 99q5 5 10 0" fill="none" stroke="#6c819b" stroke-width="3"/></g>
+    <g id="dice"><rect x="65" y="65" width="70" height="70" rx="12" fill="#c6b69d" transform="rotate(12 100 100)"/><g fill="#344155" stroke="none"><circle cx="82" cy="82" r="5"/><circle cx="115" cy="118" r="5"/><circle cx="100" cy="100" r="5"/></g><rect x="29" y="31" width="76" height="76" rx="13" fill="#eee1cd" transform="rotate(-10 67 69)"/><g fill="#344155" stroke="none"><circle cx="47" cy="51" r="5"/><circle cx="87" cy="49" r="5"/><circle cx="67" cy="69" r="5"/><circle cx="51" cy="89" r="5"/><circle cx="86" cy="87" r="5"/></g></g>
+    <g id="dragon"><path d="M35 26l27 30 22-12 22 12 27-30-6 52 13 26-26 29H54l-26-29 13-26z" fill="#3e9c7c"/><path d="M35 26l28 35-22 17zM133 26l-28 35 22 17z" fill="#e6bd70"/><path d="M62 56l22-12 22 12 13 25-35-9-35 9z" fill="#78c8a0" stroke="none"/><path d="m45 80 27 8-7 12H52zm78 0-27 8 7 12h13z" fill="#f3cc74"/><path d="M61 109l23-12 23 12 4 11-27 13-27-13z" fill="#9bd1ae"/><path d="M72 114h5m14 0h5" stroke="#286753"/></g>
+    <g id="fire"><path d="M86 22c0 24 34 29 29 58 10-4 12-13 13-19 29 41 7 80-44 82-44 0-65-31-42-66 2 14 10 17 14 19-4-24 12-36 30-74z" fill="#d54c42"/><path d="M86 51c-6 20 16 31 10 48 10-3 15-10 17-17 17 31-4 56-29 56-30 0-47-23-30-45 2 9 9 12 14 13-5-21 8-35 18-55z" fill="#ff9149" stroke="none"/><path d="M84 97c0 13 16 14 16 26 0 9-7 15-16 15s-17-6-17-15c0-9 11-16 17-26z" fill="#ffe08b" stroke="none"/></g>
+  </defs>
+  <g stroke="#14202d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(0 0)"><use href="#tile"/><use href="#king" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(168 0)"><use href="#tile"/><use href="#king" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(336 0)"><use href="#tile"/><use href="#queen" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(504 0)"><use href="#tile"/><use href="#queen" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(672 0)"><use href="#tile"/><use href="#rook" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(840 0)"><use href="#tile"/><use href="#rook" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(0 168)"><use href="#tile"/><use href="#bishop" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(168 168)"><use href="#tile"/><use href="#bishop" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(336 168)"><use href="#tile"/><use href="#knight" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(504 168)"><use href="#tile"/><use href="#knight" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(672 168)"><use href="#tile"/><use href="#pawn" fill="#f2e5ca" color="#b8a889"/></g>
+    <g transform="translate(840 168)"><use href="#tile"/><use href="#pawn" fill="#9aaabf" color="#63788e"/></g>
+    <g transform="translate(0 336)"><use href="#tile"/><use href="#crown"/></g>
+    <g transform="translate(168 336)"><use href="#tile"/><use href="#diamond"/></g>
+    <g transform="translate(336 336)"><use href="#tile"/><use href="#lightning"/></g>
+    <g transform="translate(504 336)"><use href="#tile"/><use href="#fire"/></g>
+    <g transform="translate(672 336)"><use href="#tile"/><use href="#snow"/></g>
+    <g transform="translate(840 336)"><use href="#tile"/><use href="#moon"/></g>
+    <g transform="translate(0 504)"><use href="#tile"/><use href="#sun"/></g>
+    <g transform="translate(168 504)"><use href="#tile"/><use href="#star"/></g>
+    <g transform="translate(336 504)"><use href="#tile"/><use href="#cat"/></g>
+    <g transform="translate(504 504)"><use href="#tile"/><use href="#fox"/></g>
+    <g transform="translate(672 504)"><use href="#tile"/><use href="#wolf"/></g>
+    <g transform="translate(840 504)"><use href="#tile"/><use href="#owl"/></g>
+    <g transform="translate(0 672)"><use href="#tile"/><use href="#dragon"/></g>
+    <g transform="translate(168 672)"><use href="#tile"/><use href="#frog"/></g>
+    <g transform="translate(336 672)"><use href="#tile"/><use href="#penguin"/></g>
+    <g transform="translate(504 672)"><use href="#tile"/><use href="#robot"/></g>
+    <g transform="translate(672 672)"><use href="#tile"/><use href="#ghost"/></g>
+    <g transform="translate(840 672)"><use href="#tile"/><use href="#dice"/></g>
+    <g transform="translate(0 840)"><use href="#tile"/><use href="#dragon"/></g>
+    <g transform="translate(168 840)"><use href="#tile"/><use href="#fire"/></g>
+  </g>
+</svg>

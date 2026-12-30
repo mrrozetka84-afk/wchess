@@ -52,6 +52,9 @@ test('Both admins have separate balances and logs. Grants retry safely and unloc
     expect(again.admin.history.length).toBe(1);
     expect(again.stats.earned).toBe(0);
     expect((await call('gracify','state')).admin.history.length).toBe(0);
+    for(const avatar of [16,25,31,32]){
+      expect((await call('gracify','setAvatar',{avatar,expectedName:'gracify'})).avatar).toBe(avatar);
+    }
     await expect(grant('gracify')).rejects.toThrow();
     expect((await grant('gracify',{request:'d'.repeat(32)})).balance).toBe(1000);
     await call('mittens','buySkin',{skin:'paper'});

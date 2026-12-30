@@ -1,6 +1,6 @@
 import { finishers } from './finishers.js';
 import { createFinishers,paintFinisher } from './finisher-fx.js';
-import { avatars, validAvatar, paintAvatar } from './avatars.js';
+import { avatars, validAvatar, adminAvatar, paintAvatar } from './avatars.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
 import { attachGrade, assessMove } from './move-grades.js';
@@ -1808,6 +1808,7 @@ function showProfileSettings(data,action){
  const grid=$('avatar-grid');
  grid.replaceChildren();
  for(const [id,avatar] of avatars.entries()){
+   if(adminAvatar(id)&&!data.admin)continue;
    const button=document.createElement('button');
    button.type='button';button.className='avatar-option';
    const label=avatar[language==='ru'?2:1];

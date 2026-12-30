@@ -14,9 +14,10 @@ test('Monthly rename and avatar catalogue boundaries',()=>{
  expect(renameTerms({free_renamed_at:now},now+renamePeriod).renameCost).toBe(0);
  expect(normalizeName('  New_Name  ')).toBe('new_name');
  expect(normalizeName('a!')).toBe(null);
- expect(avatars.length).toBe(31);
+ expect(avatars.length).toBe(33);
  expect(validAvatar(30)).toBe(true);
- expect(validAvatar(31)).toBe(false);
+ expect(validAvatar(32)).toBe(true);
+ expect(validAvatar(33)).toBe(false);
  expect(validAvatar('1')).toBe(false);
 });
 
@@ -42,7 +43,10 @@ test('Rename preserves the account and deducts paid rename exactly once',async()
    const call=(action,extra={})=>handle({action,...extra},ctx);
    const before=await call('setAvatar',{expectedName:'alpha',avatar:23});
    expect(before.avatar).toBe(23);
-   await expect(call('setAvatar',{expectedName:'alpha',avatar:31})).rejects.toThrow();
+    await expect(call('setAvatar',{expectedName:'alpha',avatar:31})).rejects.toThrow();
+    await expect(call('setAvatar',{expectedName:'alpha',avatar:16})).rejects.toThrow();
+    await expect(call('setAvatar',{expectedName:'alpha',avatar:25})).rejects.toThrow();
+    await expect(call('setAvatar',{expectedName:'alpha',avatar:32})).rejects.toThrow();
    const free=await call('changeNick',{expectedName:'alpha',nick:'zeta'});
    expect(free.name).toBe('zeta');
    expect(free.balance).toBe(1400);

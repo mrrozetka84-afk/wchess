@@ -1,7 +1,7 @@
 import {createOpponent,waitForHuman,delayFor,pickMove} from './queue-bots.js';
 import { finishers,finisherById } from '../frontend/public/finishers.js';
 import { renameAccount, renameTerms, normalizeName } from './profile.js';
-import { validAvatar } from '../frontend/public/avatars.js';
+import { validAvatar, adminAvatar } from '../frontend/public/avatars.js';
 import { summarize } from './stats.js';
 import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
@@ -353,6 +353,7 @@ export function service(db, repo, days=30) {
          name=next;
        }else{
          if(!validAvatar(d.avatar))fail('Неизвестная аватарка');
+         if(adminAvatar(d.avatar)&&!adminSlot(name))fail('Аватарка только для администратора',403);
          run('INSERT INTO player_profiles(name,avatar) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET avatar=excluded.avatar',name,d.avatar);
        }
        return {name,guest:visitor,...wallet(name),stats:profileStats(name),...adminInfo(name)};
