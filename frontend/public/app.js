@@ -78,11 +78,11 @@ const wemmbuAvatar=squareFace({
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
 const ratings=[
   {elo:1, strength:2400, voice:'aki', name:'Aki',symbol:'A',avatar:akiAvatar},
+  {elo:2000,strength:400,beginner:true,name:'steve',symbol:'S',avatar:steveAvatar},
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
   {elo:1600,name:'thebotaccount',symbol:'T',avatar:thebotaccountAvatar},
-  {elo:2000,name:'steve',symbol:'S',avatar:steveAvatar},
   {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
 ];
 const silhouette={
@@ -327,7 +327,7 @@ function reviewAt(n){
   if(!frame?.lastMove||before?.position.turn!==playerSide)return null;
   if(!frame.analysis){
     const p=before.position;
-    frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang,timeline.slice(1,n).map(f=>f.san));
+    frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang,timeline.slice(1,n).map(f=>f.san),selectedBot.beginner);
   }
   return frame.analysis;
 }
@@ -421,7 +421,7 @@ function refreshLesson(){
   if(position.turn===playerSide&&!result)currentThreats=coach.checkArrows(position,language);
   const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
   $('coach').hidden=!report&&!tip;
-  $('coach-name').textContent=selectedBot.name+' · '+selectedBot.elo+' Elo';
+  $('coach-name').textContent=selectedBot.name+' · '+(selectedBot.beginner?(language==='ru'?'Тренер для новичков':'Beginner coach'):selectedBot.elo+' Elo');
   if(shownReport!==report){
     $('coach-why').open=false;
     shownReport=report;
@@ -452,7 +452,7 @@ function refreshLesson(){
     $('retry-move').hidden=reviewMode||!!pendingPromotion;
   }
   if(show){
-    const hint=coach.feedback(position,tip,lesson,selectedBot.elo,$('coach').lang,history);
+    const hint=coach.feedback(position,tip,lesson,selectedBot.elo,$('coach').lang,history,selectedBot.beginner);
     $('speaker').textContent=engine.square(tip.from)+' → '+engine.square(tip.to)+' · '+engine.notation(position,tip,legalMoves);
     $('suggestion').textContent=hint.text;
   }
@@ -669,6 +669,11 @@ for(const bot of ratings){
   button.innerHTML='<span class="bot-symbol" aria-hidden="true">'+(bot.avatar?'<img src="'+bot.avatar+'" alt="">':bot.symbol)+'</span><span class="bot-name">'+bot.name+'</span><span class="bot-elo">'+bot.elo+' <small>ELO</small></span><span class="bot-play">'+tr('Играть')+'</span>';
   button.setAttribute('aria-label',tr('Играть против ')+bot.name+' ('+bot.elo+' ELO)');
   button.addEventListener('click',()=>startGame(bot));
+  if(bot.beginner){
+    const label=language==='ru'?'Для новичков':'For beginners';
+    button.querySelector('.bot-elo').textContent=label;
+    button.setAttribute('aria-label','Steve · '+label);
+  }
   bot.thumbnail=button.querySelector('img');
   button.style.setProperty('--delay',Math.min(7,$('bot-grid').childElementCount)*28+'ms');
   $('bot-grid').append(button);
@@ -1060,7 +1065,7 @@ function startGame(bot,keepColor=false){
   $('talk').lang=bot.avatar===wemmbuAvatar?'en':language;$('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
   voices.select(online?null:bot.voice);
-  $('bot-rating').textContent=bot.elo+' ELO';
+  $('bot-rating').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
   if(activeAvatar)paintAvatar($('player-avatar'),activeAvatar,playerName.textContent);
   else {
     paintAvatar($('player-avatar'),0,playerName.textContent);

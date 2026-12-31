@@ -93,7 +93,7 @@ export function createCoach(E) {
     return arrows;
   }
 
-  function feedback(pos,move,lesson,elo,lang,history) {
+  function feedback(pos,move,lesson,elo,lang,history,beginner=false) {
     const actual=lesson.ranked.find(item=>same(item.m,move));
     if(!actual) return null;
     const {best}=lesson, loss=best.score-actual.score;
@@ -102,10 +102,11 @@ export function createCoach(E) {
       {p:'пешку',n:'коня',b:'слона',r:'ладью',q:'ферзя',k:'короля'}[t],
       {p:'the pawn',n:'the knight',b:'the bishop',r:'the rook',q:'the queen',k:'the king'}[t]);
     const route=m=>E.square(m.from)+' → '+E.square(m.to);
-    const label=m=>elo<800&&!m.castle&&!m.promo?route(m):E.notation(pos,m);
+    const label=m=>(beginner||elo<800)&&!m.castle&&!m.promo?E.notation(pos,m)+' ('+route(m)+')':E.notation(pos,m);
     const describe=item=>{
       const {m,score}=item, after=E.make(pos,m), to=E.square(m.to);
       const target=captured(pos,m), type=pos.board[m.from].toLowerCase();
+      const reply=item.reply;
       if(item.score===mate-2&&item.continuation)return (item.brilliant?say('Жертва с шахом. ','A checking sacrifice. '):'')+
         say('После любого ответа — мат. Например, ','Every reply allows mate. For example, ')+
         E.notation(after,item.reply)+' '+E.notation(E.make(after,item.reply),item.continuation)+'.';
@@ -114,15 +115,19 @@ export function createCoach(E) {
       if(item.draw)return say('Позиция сразу приводит к ничьей.','The position immediately ends in a draw.');
       if(m.castle)return say('Король уходит из центра, а ладья выходит в игру.','Your king leaves the center and your rook comes into play.');
       if(m.promo)return say('На '+to+' ты превращаешь пешку в '+piece(m.promo)+'.','Your pawn promotes on '+to+' ('+m.promo.toUpperCase()+').');
-      if(target)return say('Ты забираешь '+piece(target)+(m.ep?' на проходе':' на '+to)+'.','You take '+piece(target)+(m.ep?' en passant':' on '+to)+'.');
+      if(target){
+        const take=say('Ты забираешь '+piece(target)+(m.ep?' на проходе':' на '+to)+'.','You take '+piece(target)+(m.ep?' en passant':' on '+to)+'.');
+        if(reply?.to===m.to&&captured(after,reply))return take+say(' Но соперник может взять в ответ: ',' The opponent can recapture: ')+E.notation(after,reply)+'.';
+        return take;
+      }
       if(E.check(after)){
-        const reply=item.reply,follow=item.continuation;
+        const follow=item.continuation;
         if(reply&&follow){
           const p=E.make(after,reply),victim=captured(p,follow);
           if(victim)return say('Шах вынуждает ответить, затем ты забираешь '+piece(victim)+' ходом '+E.notation(p,follow)+'.',
             'Check forces a reply, then you can take '+piece(victim)+' with '+E.notation(p,follow)+'.');
         }
-        return say('Шах вынуждает меня защитить короля.','Check forces me to protect my king.');
+        return reply?say('Шах: соперник может защититься ходом ','Check: the opponent can respond with ')+E.notation(after,reply)+'.':say('Сопернику нужно снять шах.','The opponent must answer the check.');
       }
       if(E.check(pos))return say('Так ты снимаешь шах.','That gets you out of check.');
       // Only name targets that the moved piece can legally take on its next turn.
@@ -143,9 +148,10 @@ export function createCoach(E) {
         const squares=[-1,1].filter(dx=>(m.to%8+dx)>=0&&(m.to%8+dx)<8).map(dx=>E.square(m.to+dx+(pos.turn==='w'?-8:8)));
         return say('Теперь пешка бьёт по диагонали — ','Your pawn now covers ')+squares.join(', ')+'.';
       }
-      const paths=E.legal(own).filter(x=>x.from===m.to).map(x=>E.square(x.to));
-      return paths.length?say('С '+to+' у фигуры есть пути на ','From '+to+' your piece can reach ')+paths.slice(0,3).join(', ')+'.':
-        say('С '+to+' у фигуры пока нет свободного хода.','On '+to+' this piece has no free move yet.');
+      const beforeMoves=E.legal(pos).filter(x=>x.from===m.from).length;
+      const afterMoves=E.legal(own).filter(x=>x.from===m.to).length;
+      if(afterMoves>beforeMoves)return say('На '+to+' у фигуры больше свободы: доступных ходов стало '+afterMoves+' вместо '+beforeMoves+'.','On '+to+' the piece has more room: '+afterMoves+' legal moves instead of '+beforeMoves+'.');
+      return '';
     };
     const badge=classifyMove(actual.score,best.score,lesson.ranked.length,{
       brilliant:actual.brilliant,tricky:actual.tricky,second:lesson.ranked[1]?.score,
@@ -163,7 +169,7 @@ export function createCoach(E) {
     if(badge==='book')text=say('Известный дебютный ход. ','A known opening move. ')+text;
     if(badge==='great')text=say('Другие ходы заметно хуже. ','Other moves are significantly worse. ')+text;
     if(badge==='tricky')text=say('Сопернику важно найти точный ответ. ','The opponent needs to find an accurate reply. ')+text;
-    if(badge==='miss')text=say('Ты упустил возможность получить выигрышную позицию. ','You missed a chance to reach a winning position. ')+text;
+    if(badge==='miss'&&best.score===mate)text=say('Здесь можно было поставить мат сразу. ','You had mate in one here. ')+text;
     const after=E.make(pos,move),r=actual.reply;
     if(actual.score<=-mate+1&&r)text=say('Я могу сразу поставить мат — ','I can mate immediately with ')+E.notation(after,r)+'.';
     else if(r&&actual.continuation&&actual.follow&&loss>=45&&E.check(E.make(after,r))&&captured(E.make(E.make(after,r),actual.continuation),actual.follow)){
@@ -173,18 +179,23 @@ export function createCoach(E) {
         'After '+san+' you must answer the check. For example, after '+escape+' I take '+piece(captured(p,actual.follow))+' with '+take+'.');
     }
     else if(r&&loss>=45&&captured(after,r)){
-      text+=say(' Я могу забрать ',' I can take ')+piece(captured(after,r))+say(' ходом ',' with ')+E.notation(after,r)+'.';
-      if(actual.continuation&&elo>=1200)text+=say(' У тебя есть ответ ',' You can reply with ')+E.notation(E.make(after,r),actual.continuation)+'.';
-    } else if(r&&elo>=1200&&actual.score>-mate+1&&actual.score<mate-2)text+=say(' Я бы ответил ',' My reply would be ')+E.notation(after,r)+'.';
-    if(elo>=800&&Math.abs(actual.score)!==mate&&(captured(pos,move)||move.promo||move.castle)&&E.check(after))
+      text=say('Соперник может забрать ','The opponent can take ')+piece(captured(after,r))+say(' на ',' on ')+E.square(r.to)+say(' ходом ',' with ')+E.notation(after,r)+'.';
+      if(actual.continuation&&(beginner||elo>=1200)){
+        const replyPos=E.make(after,r),response=actual.continuation;
+        if(captured(replyPos,response))text+=say(' В ответ можно взять ',' You can take ')+piece(captured(replyPos,response))+say(' ходом ',' with ')+E.notation(replyPos,response)+'.';
+        else if(!beginner)text+=say(' У тебя есть ответ ',' You can reply with ')+E.notation(replyPos,response)+'.';
+      }
+    }else if(r&&loss>=45&&!E.check(after)&&E.check(E.make(after,r)))text=say('Этот ход позволяет сопернику дать шах: ','This move allows a check: ')+E.notation(after,r)+'.';
+    else if(!beginner&&r&&elo>=1200&&actual.score>-mate+1&&actual.score<mate-2)text+=(text?' ':'')+say('Я бы ответил ','My reply would be ')+E.notation(after,r)+'.';
+    if(!beginner&&elo>=800&&Math.abs(actual.score)!==mate&&(captured(pos,move)||move.promo||move.castle)&&E.check(after))
       text+=say(' Это ещё и шах.',' This also gives check.');
     if(loss>=25){
-      alternative=say('Я бы сыграл ','I would play ')+label(best.m)+'. '+describe(best);
+      alternative=say('Лучше сыграть ','Better: ')+label(best.m)+'. '+describe(best);
       if(best.score>-mate+1&&actual.score<=-mate+1) alternative+=say(' Так у меня нет мата в один ход.',' This stops my mate in one.');
-      if(elo>=1600&&loss<mate/2)alternative+=say(' Выигрыш в оценке ≈ ',' Estimated improvement ≈ ')+(loss/100).toFixed(2)+'.';
+      if(!beginner&&elo>=1600&&loss<mate/2)alternative+=say(' Выигрыш в оценке ≈ ',' Estimated improvement ≈ ')+(loss/100).toFixed(2)+'.';
     }
-    if(elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
-    if(elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
+    if(!beginner&&elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
+    if(!beginner&&elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
     return {badge,grade:E.notation(pos,move)+' · '+grade,tone:['mate','forced','brilliant','great','best','excellent','book','good','tricky'].includes(badge)?'good':badge==='inaccuracy'?'warn':'bad',
       text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
   }
