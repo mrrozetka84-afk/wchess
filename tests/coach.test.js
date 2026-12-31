@@ -20,8 +20,8 @@ test('Both colors get legal lines and matching grades across bot levels',()=>{
     const expert=coach.feedback(p,worst.m,lesson,2000,'ru');
     expect(basic.grade).toBe(expert.grade);
     expect(basic.variation).toBe('');
-    expect(expert.variation).toContain('Мой вариант');
-    expect(expert.text.length+expert.alternative.length).toBeGreaterThan(basic.text.length+basic.alternative.length);
+    expect(expert.variation).toContain('Продолжение');
+    expect(expert.text.length+expert.variation.length).toBeGreaterThan(basic.text.length);
     expect(coach.feedback(p,lesson.best.m,lesson,3200,'en').grade).toContain('Best');
     const copy={...p,board:[...p.board]};
     expect(coach.analyse(copy).pos).toBe(copy);
@@ -31,7 +31,7 @@ test('Warn about immediate mate, name the defense, and recognize mate',()=>{
   const pos=play('f3 e5'),move=find(pos,'g4');
   const report=coach.feedback(pos,move,coach.analyse(pos),1200,'ru');
   expect(report.text).toContain('Qh4#');
-  expect(report.alternative).toContain('нет мата');
+  expect(report.alternative).toBeUndefined();
   const next=E.make(pos,move),lesson=coach.analyse(next);
   expect(lesson.best.score).toBe(100000);
   expect(coach.feedback(next,lesson.best.m,lesson,400,'en').grade).toContain('Checkmate');
@@ -57,9 +57,8 @@ test('Review arrows show the actual tactical idea and legal alternative',()=>{
     ['played','g1','f3'],['idea','f3','e5']
   ]);
   const p=play('f3 e5'),result=arrows(p,'g4');
-  const best=coach.analyse(p).best.m;
   expect(result).toEqual([
-    ['better',E.square(best.from),E.square(best.to)],['reply','d8','h4']
+    ['played','g2','g4'],['reply','d8','h4']
   ]);
   expect(arrows(play('f3 e5 g4'),'Qh4#')).toEqual([
     ['played','d8','h4'],['idea','h4','e1']

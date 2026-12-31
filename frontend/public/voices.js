@@ -8,17 +8,44 @@ const packs={
   }
 };
 
+// Read chess coordinates as separate sounds rather than words or numbers.
+function spokenText(text,language){
+  const files=language==='ru'?['а','бэ','цэ','дэ','е','эф','жэ','аш']:['A','B','C','D','E','F','G','H'];
+  const pieces=language==='ru'?{K:'король',Q:'ферзь',R:'ладья',B:'слон',N:'конь'}:{K:'king',Q:'queen',R:'rook',B:'bishop',N:'knight'};
+  return text.replace(/\b([KQRBN]?)(x?)([a-h])([1-8])([+#]?)/g,(_,piece,take,file,rank,check)=>{
+    const action=take?(language==='ru'?'берёт':'takes'):'';
+    const ending=check==='#'?(language==='ru'?'мат':'checkmate'):check==='+'?(language==='ru'?'шах':'check'):'';
+    return [pieces[piece],action,files[file.charCodeAt(0)-97],rank,ending].filter(Boolean).join(' ');
+  });
+}
+
 export function createVoices(button,bus,language,request=fetch){
   const key='wchess.voices',cache=new Map();
+  const speech=globalThis.speechSynthesis;
+  let utterance=null,comment='';
+  function maleVoice(){
+    const names=language==='ru'?/pavel|dmitry|dmitri|yuri|yuriy|николай|павел|дмитрий|юрий/i:/david|mark|george|daniel|alex|aaron|fred|james|ryan|guy|arthur|tom|matthew/i;
+    const options=speech?.getVoices().filter(v=>v.lang.toLowerCase().startsWith(language)&&
+      (names.test(v.name)||/\bmale\b|мужской/i.test(v.name)))||[];
+    return options.find(v=>/natural|enhanced|premium/i.test(v.name))||options[0];
+  }
   let selected=null,enabled=true,source=null,version=0,last=-Infinity;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   function update(){
     button.hidden=!selected;
+    const unavailable=selected==='steve'&&!maleVoice();
+    button.disabled=unavailable;
+    if(unavailable){
+      button.textContent=language==='ru'?'Нет мужского голоса':'No male voice available';
+      button.setAttribute('aria-pressed','false');
+      return;
+    }
     button.setAttribute('aria-pressed',String(enabled));
     button.textContent=language==='ru'?(enabled?'Голос вкл.':'Голос выкл.'):(enabled?'Voice on':'Voice off');
   }
   function stop(){
     version++;
+    if(utterance){utterance=null;speech.cancel()}
     if(source){source.stop();source=null}
     last=-Infinity;
   }
@@ -33,7 +60,7 @@ export function createVoices(button,bus,language,request=fetch){
     return cache.get(file);
   }
   async function play(event){
-    if(!selected||!enabled)return;
+    if(!packs[selected]||!enabled)return;
     const clip=packs[selected][event];
     if(!clip)return;
     const audio=bus();
@@ -54,18 +81,32 @@ export function createVoices(button,bus,language,request=fetch){
     source=node;
     node.start(ctx.currentTime+(ending ? .42 : event==='hello' ? 0 : .15));
   }
+  function speak(text){
+    if(selected!=='steve')return;
+    stop();comment=text;
+    if(!enabled||!text||!bus()||!globalThis.SpeechSynthesisUtterance)return;
+    const voice=maleVoice();
+    if(!voice)return;
+    const line=new SpeechSynthesisUtterance(spokenText(text,language));
+    line.voice=voice;line.lang=voice.lang;line.rate=.98;
+    line.onend=line.onerror=()=>{if(utterance===line)utterance=null};
+    utterance=line;speech.speak(line);
+  }
   function select(id){
     stop();
-    selected=Object.hasOwn(packs,id)?id:null;
+    comment='';
+    selected=id==='steve'||Object.hasOwn(packs,id)?id:null;
     update();
-    if(selected)play('hello');
+    if(selected&&selected!=='steve')play('hello');
   }
   button.onclick=()=>{
     enabled=!enabled;
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     stop();update();
-    if(enabled)play('hello');
+    if(enabled&&selected==='steve')speak(comment);
+    else if(enabled)play('hello');
   };
+  speech?.addEventListener?.('voiceschanged',update);
   update();
-  return {select,play,stop};
+  return {select,play,stop,speak};
 }

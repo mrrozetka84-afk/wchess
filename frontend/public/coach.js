@@ -33,14 +33,14 @@ export function createCoach(E) {
 
   // Overlay coordinates are always from White's perspective. The UI rotates
   // them with the board. Only the two compared moves share the same position.
-  function diagram(pos,actual,best,loss,say) {
+  function diagram(pos,actual,loss,say) {
     const after=E.make(pos,actual.m);
     const arrows=[];
     function add(kind,m,label){
       arrows.push({kind,from:m.from,to:m.to,label});
     }
     if(loss>=45){
-      add('better',best.m,say('Лучше ','Better ')+E.notation(pos,best.m));
+      add('played',actual.m,'');
       if(actual.reply){
         const r=actual.reply, san=E.notation(after,r);
         const reason=san.endsWith('#')?say('Мат ','Mate '):san.endsWith('+')?say('Шах ','Check '):
@@ -101,8 +101,6 @@ export function createCoach(E) {
     const piece=t=>say(
       {p:'пешку',n:'коня',b:'слона',r:'ладью',q:'ферзя',k:'короля'}[t],
       {p:'the pawn',n:'the knight',b:'the bishop',r:'the rook',q:'the queen',k:'the king'}[t]);
-    const route=m=>E.square(m.from)+' → '+E.square(m.to);
-    const label=m=>(beginner||elo<800)&&!m.castle&&!m.promo?E.notation(pos,m)+' ('+route(m)+')':E.notation(pos,m);
     function explainIdea(m,after,type){
       const to=E.square(m.to),own={...after,turn:pos.turn,ep:-1};
       const attacker=say(opponent?'я нападаю':'ты нападаешь',opponent?'I attack':'you attack');
@@ -214,7 +212,7 @@ export function createCoach(E) {
       }
       return moves.join('  ');
     };
-    let text=describe(actual),alternative='',variation='';
+    let text=describe(actual),variation='';
     if(badge==='book'&&!beginner)text=say('Известный дебютный ход. ','A known opening move. ')+text;
     if(badge==='great')text=say('Другие ходы заметно хуже. ','Other moves are significantly worse. ')+text;
     if(badge==='tricky')text=say('Сопернику важно найти точный ответ. ','The opponent needs to find an accurate reply. ')+text;
@@ -242,15 +240,9 @@ export function createCoach(E) {
     else if(!beginner&&r&&elo>=1200&&actual.score>-mate+1&&actual.score<mate-2)text+=(text?' ':'')+say('Я бы ответил ','My reply would be ')+E.notation(after,r)+'.';
     if(!beginner&&elo>=800&&Math.abs(actual.score)!==mate&&(captured(pos,move)||move.promo||move.castle)&&E.check(after))
       text+=say(' Это ещё и шах.',' This also gives check.');
-    if(loss>=25){
-      alternative=say('Лучше сыграть ','Better: ')+label(best.m)+'. '+describe(best);
-      if(best.score>-mate+1&&actual.score<=-mate+1) alternative+=say(opponent?' Так у тебя нет мата в один ход.':' Так у меня нет мата в один ход.',opponent?' This stops your mate in one.':' This stops my mate in one.');
-      if(!beginner&&elo>=1600&&loss<mate/2)alternative+=say(' Выигрыш в оценке ≈ ',' Estimated improvement ≈ ')+(loss/100).toFixed(2)+'.';
-    }
-    if(!beginner&&elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);
-    if(!beginner&&elo>=3200&&loss>=25&&actual.reply)variation+=say('  /  После твоего хода · ','  /  After your move · ')+line(actual);
+    if(!beginner&&elo>=2000&&actual.reply)variation=say('Продолжение · ','Continuation · ')+line(actual);
     return {badge,grade:E.notation(pos,move)+' · '+grade,tone:['mate','forced','brilliant','great','best','excellent','book','good','tricky'].includes(badge)?'good':badge==='inaccuracy'?'warn':'bad',
-      text,alternative,variation,loss,arrows:diagram(pos,actual,best,loss,say)};
+      text,variation,loss,arrows:diagram(pos,actual,loss,say)};
   }
   return {analyse,feedback,checkArrows};
 }

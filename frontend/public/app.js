@@ -78,8 +78,8 @@ const wemmbuAvatar=squareFace({
  A:'#3e0349',B:'#c3ab10',C:'#9100cc',D:'#df00f8',E:'#200326'
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
 const ratings=[
-  {elo:1, strength:2400, voice:'aki', name:'Aki',symbol:'A',avatar:akiAvatar},
-  {elo:2000,strength:400,beginner:true,name:'steve',symbol:'S',avatar:steveAvatar},
+  {elo:1, strength:2400, name:'Aki',symbol:'A',avatar:akiAvatar},
+  {elo:2000,strength:400,beginner:true,voice:'steve',name:'steve',symbol:'S',avatar:steveAvatar},
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
@@ -309,7 +309,8 @@ function cancelBot(){
   clearTimeout(timer);timer=null;
   if(worker){worker.terminate();worker=null;}
 }
-let training=false, lesson=null, report=null;
+let lesson=null, report=null;
+const coaching=()=>!online&&(reviewMode||selectedBot?.beginner);
 let reviewMode=false,replaySkipping=false,replayTimer=null,replayToken=0,lossMenuDismissed=false;
 const ruPiece={p:tr('пешка'),n:tr('конь'),b:tr('слон'),r:tr('ладья'),q:tr('ферзь'),k:tr('король')};
 for(const id of knownModIds)ruPiece[id]=modPieceName(id,language);
@@ -334,13 +335,13 @@ function reviewAt(n){
   return frame.analysis;
 }
 $('hint-toggle').onclick=()=>{
-  if(online||reviewMode||replaySkipping||!training||!lesson)return;
+  if(online||reviewMode||replaySkipping||!coaching()||!lesson)return;
   hintPosition=hintPosition===position?null:position;
   if(hintPosition){selected=-1;setPlanner(false)}
   refreshLesson();renderBoard();
 };
 $('retry-move').onclick=()=>{
-  if(!online&&!reviewMode&&!replaySkipping&&training){hintPosition=null;goToMove(reviewPly()-1)}
+  if(!online&&!reviewMode&&!replaySkipping&&coaching()){hintPosition=null;goToMove(reviewPly()-1)}
 };
 // Focus the review on decisive moves, not every routine developing move.
 function nextReviewMoment(from){
@@ -399,12 +400,12 @@ function beginReview(){
     game.classList.add('steve-review');
     $('coach-why').open=true;
   }
-  setMode(true);
+  report=lesson=null;
   const target=nextReviewMoment(0);
   goToMove(0,{intermediate:true,internal:true});
   if(target>0)playToMoment(target);
 }
-$('coach-next').onclick=()=>{if(!online&&training&&!replaySkipping)playToMoment(nextReviewMoment(history.length))};
+$('coach-next').onclick=()=>{if(!online&&coaching()&&!replaySkipping)playToMoment(nextReviewMoment(history.length))};
 $('review-game').onclick=beginReview;
 $('loss-review').onclick=beginReview;
 $('loss-close').onclick=()=>{lossMenuDismissed=true;$('loss-menu').hidden=true};
@@ -432,7 +433,7 @@ function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   currentThreats=[];
   $('review-game').hidden=reviewMode||!result||(online?!room?.moves.length:!timeline[selectedBot.beginner?1:playerPly()]);
-  if(online||!training){
+  if(online||!coaching()){
     lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
     return;
@@ -472,9 +473,8 @@ function refreshLesson(){
     const actor=side===playerSide?(ru?'Твой ход':'Your move'):(ru?'Ход Steve':'Steve’s move');
     $('comment').textContent=(selectedBot.avatar===akiAvatar?'Meow! ':'')+
       (selectedBot.beginner&&reviewMode?actor+' · ':'')+report.text;
-    for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
-      $(id).hidden=!value;$(id).textContent=value;
-    }
+    $('coach-line').hidden=!report.variation;
+    $('coach-line').textContent=report.variation;
     $('coach-next').hidden=onlineReplay||nextReviewMoment(history.length)<0;
     if(selectedBot.beginner&&reviewMode){
       const end=timeline.at(-1).result;
@@ -487,6 +487,15 @@ function refreshLesson(){
       }
     }
     $('retry-move').hidden=reviewMode||!!pendingPromotion;
+  }
+  if(selectedBot.beginner){
+    const text=report?$('comment').textContent:'';
+    $('talk').hidden=!text;
+    if($('talk').textContent!==text){
+      $('talk').textContent=text;
+      if(text)voices.speak(text);
+      else voices.stop();
+    }
   }
   if(show){
     const hint=coach.feedback(position,tip,lesson,selectedBot.elo,$('coach').lang,history,selectedBot.beginner);
@@ -516,7 +525,7 @@ function positionReading(){
   const reading={percent,value,detail};evalCache={fingerprint,reading};return reading;
 }
 function showEvaluation(){if(online){$('evaluation').hidden=true;return}
-  const enabled=evalVisible[training?'training':'duel'];
+  const enabled=evalVisible[coaching()?'training':'duel'];
   const track=$('evaluation'),label=$('eval-value');
   $('eval-switch').setAttribute('aria-pressed',String(enabled));track.hidden=!enabled;
   if(!enabled)return;
@@ -532,19 +541,9 @@ function showEvaluation(){if(online){$('evaluation').hidden=true;return}
   track.setAttribute('aria-valuetext',detail);
 }
 $('eval-switch').onclick=()=>{
-  const mode=training?'training':'duel';
+  const mode=coaching()?'training':'duel';
   evalVisible[mode]=!evalVisible[mode];showEvaluation();
 };
-function setMode(on){
- if(online||reviewMode&&!on)return;
- training=on;report=null;lesson=null;
- $('learn').setAttribute('aria-pressed',String(on));
- $('duel').setAttribute('aria-pressed',String(!on));
- if(position&&!game.hidden)render();
-}
-$('learn').onclick=()=>{if(!training)setMode(true)};
-$('duel').onclick=()=>{if(training)setMode(false)};
-
 const freeBoard=$('free-board'), tools=new Map(), past=[], future=[];
 let squares=Array(64).fill(null), brush='move', origin=-1, flipped=false, dragging=null;
 let freeTurn='w',freeRights='KQkq',freeEp=-1,freePending=null;
@@ -819,26 +818,6 @@ const allergiaComments={
  queenMove:['ну всё щас будет рейд','она в креативе?','а у ферзя есть хоть какойто кулдаун'],
  quiet:['BRILLIANT!!','падём в майнкрафт луче','падём в роблакс луче','блахастый не оценит','мм прикольна','Слава Богу W🙏❤️','купи деняк','Ты сделал инверсивно-векторную эксплуатацию ортогональной диспропорции евклидовых дистанций между оптическим фокусом аватара и периферийными границами коллизионного параллелепипеда оппонента при позиционном градиенте рельефа','это ты щас сам придумал?','я отошёл на секунду уже лор поменялся']
 };
-const steveComments={
- center:['Ровное место, лес рядом. Я бы тут дом поставил.','Первым делом занять центр. А я по привычке дерево ищу.','На @ хорошо бы факел поставить. Чтоб домой дорогу найти.'],
- knight:['Помню, когда лошадей добавили. Я тогда полдня седло искал.','Через забор перемахнул. Надо было повыше делать.','Хороший конь. У меня такой в лодке застрял.'],
- bishop:['По диагонали, говоришь? Я так ветки в шахте копал.','Слона за пешками не заметил. Со скелетами та же беда.','С @ далеко видно. Прям как с моей первой вышки.'],
- check:['Тихо. Я этот звук помню. Сейчас рванёт.','Так, где у меня ведро воды…','Вот поэтому я всегда делаю второй выход.','А ведь хотел перед ночью дверь поставить.'],
- queen:['Эх. Как с полным инвентарём алмазов в лаву.','Ладно. Начинал я и с деревянной кирки.','Хорошо хоть запасное железо дома оставил.'],
- take:['Эх, я к ней уже привык.','Пять минут есть, чтобы вещи подобрать.','Вот так на минутку и отходишь печку проверить.','Запомню координаты. Потом вернусь.'],
- exchange:['Ну, баш на баш. Житель бы ещё изумруд попросил.','Один тебе, один мне. Как с другом у верстака.','Ладно, по рукам.'],
- castle:['Домик готов. Теперь бы крышу.','Я в первую ночь просто землёй застраивался.','А кровать внутри поставил?','Сразу видно, кто до темноты успел.'],
- ep:['Ага, на проходе. Старый фокус.','Я так раньше из вагонетки на ходу выходил.'],
- promo:['Вот и выросла. А ведь с деревянным мечом вышла.','Дошла всё-таки. Долгая дорога без спринта.','С обновкой. Теперь бы ещё на прочность зачаровать.'],
- endgame:['Тихо стало. Как на сервере, когда все спать ушли.','Когда-то тут целая деревня была.','Ну вот, теперь и на слабом компе потянет.'],
- lose:['Хорошая партия. Давно меня так красиво не запирали.','Ну, возрождаюсь. Надеюсь, кровать цела.','Эх. А ведь хардкорный мир был.'],
- draw:['Ничья так ничья. Пойдём рыбачить?','Ну что, по хлебу и домой?','Солнце уже село, а мы всё тут.'],
- pawn:['По блоку за раз. Я так до соседнего острова мост тянул.','Главное, шифт не отпускай.','Одна пешка. С одного саженца у меня целый лес вырос.','На @? Там у меня раньше огород был.'],
- rook:['Прямо до упора. Люблю такие тоннели.','Отличная башня. Из булыжника?','Тут бы рельсы от края до края.'],
- king:['Сам вышел? Уважаю.','Без брони далеко не ходи.','Я тоже раньше пешком ходил. Координаты на бумажке носил.'],
- queenMove:['Быстрая какая. Я так только по льду на лодке ездил.','За такой и на элитрах не угонишься.','Так, ферзь на @. Запишу на табличке.'],
- quiet:['Помню, мы ещё уголь по склонам искали.','Хм. Дай музыку дослушать, сейчас похожу.','На @ я бы сундук не оставил.','Постой. Это у меня в пещере звук был или у тебя?','Хорошо сидим. Только печка зря горит.','Я пока думал, зачем ты туда пошёл, стекло переплавилось.','Старые привычки. Всё проверяю, светло ли за спиной.','Хороший ход. Без суеты.']
-};
 const wemmbuComments={
  center:["Okay, who gave you permission to build at spawn?","Eggchan, they're setting up at @.","You can have mid. I need height."],
  knight:["Wait, that thing can jump my wall?","That's a wind charge. I know a wind charge when I see one.","How did you get a horse in here?"],
@@ -875,16 +854,16 @@ const englishComments={
 };
 function englishBotLine(event){
  const personality=selectedBot.avatar;
- const special=personality===allergiaAvatar?{hello:['Let’s play Minecraft instead.','Well, here we go.'],castle:['Home!'],quiet:['Let’s play Roblox instead.','Praise be to W[:']}:personality===steveAvatar?{hello:['I’ve seen tougher nights in Minecraft.'],take:['Lost a piece. Better protect my inventory.'],quiet:['Time to craft a plan.']}:personality===cynAvatar?{hello:['I think I remember how knights move.'],check:['Oops, my king!'],win:['Wait, I won?!']}:personality===akiAvatar?{hello:['Ready?'],quiet:['Hmm…','I see.']}:personality===gracifyAvatar?{hello:['Let’s make this a good game.'],quiet:['There might be a tactic here.']}:null;
+ const special=personality===allergiaAvatar?{hello:['Let’s play Minecraft instead.','Well, here we go.'],castle:['Home!'],quiet:['Let’s play Roblox instead.','Praise be to W[:']}:personality===cynAvatar?{hello:['I think I remember how knights move.'],check:['Oops, my king!'],win:['Wait, I won?!']}:personality===akiAvatar?{hello:['Ready?'],quiet:['Hmm…','I see.']}:personality===gracifyAvatar?{hello:['Let’s make this a good game.'],quiet:['There might be a tactic here.']}:null;
  return nextLine(special?.[event]||englishComments[event]||englishComments.quiet,chatter.at(-1)?.text);
 }
 function say(event,m,victim){
+ if(selectedBot.beginner)return;
  const ply=history.length;
  const comments=selectedBot.avatar===cynAvatar?cynComments:
    selectedBot.avatar===gracifyAvatar?gracifyComments:
    selectedBot.avatar===allergiaAvatar?allergiaComments:
-   selectedBot.avatar===wemmbuAvatar?wemmbuComments:
-   selectedBot.avatar===steveAvatar?steveComments:null;
+   selectedBot.avatar===wemmbuAvatar?wemmbuComments:null;
  if(!comments&&selectedBot.avatar!==akiAvatar&&!result&&
     (said.has(event)&&ply-said.get(event)<(event==='quiet'?24:7)||event===lastEvent))return;
  let text=comments
@@ -898,11 +877,11 @@ function say(event,m,victim){
  chatter=[{label,text}];
  said.set(event,ply);
  lastEvent=event;displayTalk();
- if(!online&&!result)voices.play(event);
+
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
 function react(before,m,previous){
- if(before.turn!==playerSide)return;
+ if(before.turn!==playerSide||selectedBot.beginner)return;
  if(result)return say(result.kind==='draw'?'draw':'lose',m);
  const piece=before.board[m.from].toLowerCase();
  const victim=m.ep?'p':before.board[m.to]?.toLowerCase();
@@ -920,7 +899,7 @@ function react(before,m,previous){
  else if(!endingSeen&&!position.board.some(p=>p?.toLowerCase()==='q')&&position.board.filter(p=>p&&/[rbn]/i.test(p)).length<=4){event='endgame';endingSeen=true}
  else if(ply<=14&&piece==='p'&&[27,28,35,36].includes(m.to))event='center';
  else if(ply<=14&&[0,7].includes(m.from>>3)&&['n','b'].includes(piece))event=piece==='n'?'knight':'bishop';
- else if(selectedBot.avatar===cynAvatar||selectedBot.avatar===gracifyAvatar||selectedBot.avatar===allergiaAvatar||selectedBot.avatar===wemmbuAvatar||selectedBot.avatar===steveAvatar)
+ else if(selectedBot.avatar===cynAvatar||selectedBot.avatar===gracifyAvatar||selectedBot.avatar===allergiaAvatar||selectedBot.avatar===wemmbuAvatar)
    event=({p:'pawn',r:'rook',k:'king',q:'queenMove'})[piece]||'quiet';
  else if(ply%10===0&&!history.slice(-6).some(x=>x.includes('x')))event='quiet';
  if(!event&&selectedBot.avatar===akiAvatar)event='quiet';
@@ -981,7 +960,7 @@ function openArchivedGame(entry,status,fromStats,fromLobby=false){
   timeline.at(-1).result=entry.result;
   ({position,lastMove,result}=timeline[0]);
   keys=[timeline[0].key];legalMoves=engine.legal(position);
-  setMode(true);
+  report=lesson=null;
   goToMove(entry.moves.length);
 }
 function renderBotArchive(fromStats=false){
@@ -1082,11 +1061,6 @@ async function rewardWin(){
 function startGame(bot,keepColor=false){
   game.classList.toggle('steve-coach',!!bot.beginner);
   game.classList.remove('steve-review');
-  if(bot.beginner&&!online){
-    training=true;
-    $('learn').setAttribute('aria-pressed','true');
-    $('duel').setAttribute('aria-pressed','false');
-  }
   replayFromStats=false;
   onlineReplay=replayFromLobby=false;
   $('restart').hidden=false;
@@ -1116,6 +1090,7 @@ function startGame(bot,keepColor=false){
   $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
   $('talk').lang=bot.avatar===wemmbuAvatar?'en':language;$('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
+  $('mute-talk').hidden=!!bot.beginner;
   voices.select(online?null:bot.voice);
   $('bot-rating').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
   if(activeAvatar)paintAvatar($('player-avatar'),activeAvatar,playerName.textContent);
@@ -1234,7 +1209,6 @@ function playEffects(before,m,fresh=false){
       return;
     }
   }
-  if(result&&!online)voices.play(result.kind==='draw'?'draw':result.winner===playerSide?'lose':'win');
   if(result)gameSound(result.kind==='draw'?'draw':result.winner===playerSide?'win':'loss');
   else if(m&&before){
     gameSound(m.promo?'promotion':m.castle?'castle':m.ep||before.board[m.to]?'capture':'move');
@@ -1394,7 +1368,7 @@ createBoardInspector(boardEl,{
     const i=viewIndex(view),n=history.length;
     return describeSquare(engine,position,i,language,lastMove?.to===i?{
       san:history.at(-1),grade:gradeAt(n),
-      comment:!online&&training?timeline[n]?.analysis?.text:''
+      comment:!online&&coaching()?timeline[n]?.analysis?.text:''
     }:null);
   },
   intercept:()=>{
@@ -1427,7 +1401,7 @@ function resolvePlan(){
 }
 // A review is valid only on its own ply. After the bot moves, show live threats.
 function visibleCoachArrows(){
-  if(online||!training||replaySkipping||pendingPromotion||premove||planner.active)return [];
+  if(online||!coaching()||replaySkipping||pendingPromotion||premove||planner.active)return [];
   if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
   if(selected>=0||planner.hasMarks||hintPosition===position)return [];
   if(position.turn===playerSide&&!(reviewMode&&selectedBot.beginner))return currentThreats;
@@ -1570,7 +1544,7 @@ function goToMove(n,{internal=false,intermediate=false}={}){
   if(intermediate){
     report=lesson=null;currentThreats=[];$('coach').hidden=true;
     renderBoard();renderStatus();renderHistory();renderPromotion();
-  }else{displayTalk();render()}
+  }else{if(!selectedBot.beginner)displayTalk();render()}
   if(Math.abs(oldPly-n)===1){
     const from=timeline[Math.min(oldPly,n)],to=timeline[Math.max(oldPly,n)];
     animateMove(boardEl,from.position,to.lastMove,matchPiece,viewIndex,n<oldPly);
@@ -1751,7 +1725,7 @@ function commit(m){
   react(before,valid,previous);
   const queued=resolvePlan();
   saveFrame();
-  timeline[history.length].grade=training&&before.turn===playerSide
+  timeline[history.length].grade=coaching()&&before.turn===playerSide
     ?reviewAt(history.length)?.badge:assessMove(engine,before,previousLegal,valid,history.slice(0,-1)).grade;
   render();
   if(queued){commit(queued);return}
@@ -1795,7 +1769,7 @@ $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');retur
   clearPlan();cancelBot();result={kind:'resign',winner:engine.opposite(playerSide)};selected=-1;pendingPromotion=null;saveFrame();render();playEffects();
 });
 
-let profileOpen=false,online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='',savedTraining=false;
+let profileOpen=false,online=false,room=null,epoch=0,poll=null,queue=Promise.resolve(),awaiting=false,account='',seen='';
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 const spectator=createSpectator(engine,$,(type,side,id)=>chessPiece(type,side,visibleSkin(id,skinToggle.checked)),moves=>tr(openingName(moves)),language,{
@@ -1818,7 +1792,7 @@ function stopOnline(){
  spectator.reset();
  epoch++;clearInterval(poll);awaiting=false;seen='';$('lobby').hidden=true;errorMsg('');
  if(online){
-  online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');training=savedTraining;
+  online=false;game.classList.remove('online');heading.textContent=tr('Игра с ботом');$('choose-other').textContent=tr('← Боты');playerName.textContent=tr('Гость');
  }
 }
 function selectStats(open){
@@ -2145,7 +2119,7 @@ function syncMatch(g){
   $('variant-game-rules').hidden=!g.variant;
   variantUI.renderRules($('variant-game-list'),g.variant);
 
-  savedTraining=training;training=false;online=true;game.classList.add('online');$('lobby').hidden=true;
+  online=true;game.classList.add('online');$('lobby').hidden=true;
   playerSide=g.w===account?'w':'b';
   const opponent=g[playerSide==='w'?'b':'w'];
   startGame({name:opponent,symbol:opponent[0].toUpperCase(),elo:g.ratings?.[engine.opposite(playerSide)]??400,avatarId:g.avatars?.[engine.opposite(playerSide)]},true);
