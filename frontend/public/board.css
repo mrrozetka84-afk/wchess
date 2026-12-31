@@ -203,7 +203,7 @@
 
 /* Native context menus are replaced by a compact, read-only square inspector. */
 .board{user-select:none;-webkit-touch-callout:none}
-.board-inspector{position:fixed;z-index:1000;max-width:min(290px,calc(100vw - 16px));box-sizing:border-box;padding:10px 13px;border:1px solid var(--rule,#303b49);border-radius:8px;background:var(--panel,#151c27);color:var(--ink,#e7ebf1);box-shadow:0 6px 24px #0008;pointer-events:none;display:grid;gap:4px;overflow-wrap:anywhere;font-size:13px;text-align:left}
+.board-inspector{position:fixed;z-index:1000;max-width:min(290px,calc(100vw - 16px));box-sizing:border-box;padding:10px 13px;border:1px solid var(--rule,#303b49);border-radius:8px;background:var(--panel,#101010);color:var(--ink,#e7ebf1);box-shadow:0 6px 24px #0008;pointer-events:none;display:grid;gap:4px;overflow-wrap:anywhere;font-size:13px;text-align:left}
 .board-inspector strong{font-size:14px}
-.board-inspector span{color:var(--accent,#ffab62)}
-.board-inspector p{margin:3px 0 0;color:var(--muted,#adbed3);line-height:1.4}
+.board-inspector span{color:var(--accent,#ffda45)}
+.board-inspector p{margin:3px 0 0;color:var(--muted,#bdbdbd);line-height:1.4}
