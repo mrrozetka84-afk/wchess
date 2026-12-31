@@ -325,7 +325,7 @@ function reviewPly(){
 }
 function reviewAt(n){
   const before=timeline[n-1],frame=timeline[n];
-  if(!frame?.lastMove||before?.position.turn!==playerSide)return null;
+  if(!frame?.lastMove||(!onlineReplay&&before?.position.turn!==playerSide))return null;
   if(!frame.analysis){
     const p=before.position;
     frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang,timeline.slice(1,n).map(f=>f.san),selectedBot.beginner);
@@ -373,6 +373,13 @@ function playToMoment(target){
   step();
 }
 function beginReview(){
+  if(online){
+    if(!room?.result||!room.moves.length)return;
+    const side=room.w===account?'w':'b',opponent=room[engine.opposite(side)];
+    openArchivedGame({owner:account,side,opponent,isBot:!!room.bot,moves:room.moves,grades:room.grades,
+      variant:room.variant,result:room.result},$('review-error'),false,true);
+    return;
+  }
   if(online||!result||!timeline[playerPly()])return;
   reviewMode=true;lossMenuDismissed=true;
   $('loss-menu').hidden=true;
@@ -408,7 +415,7 @@ function nextLine(pool,previous){
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   currentThreats=[];
-  $('review-game').hidden=online||reviewMode||!result||!timeline[playerPly()];
+  $('review-game').hidden=reviewMode||!result||(online?!room?.moves.length:!timeline[playerPly()]);
   if(online||!training){
     lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
@@ -416,13 +423,13 @@ function refreshLesson(){
   }
   if(hintPosition!==position)hintPosition=null;
   lesson=!reviewMode&&!result&&position.turn===playerSide?analyse(position,legalMoves):null;
-  const n=reviewPly(), tip=lesson?.best?.m;
+  const n=onlineReplay?history.length:reviewPly(), tip=lesson?.best?.m;
   report=reviewAt(n);
   if(report)timeline[n].grade=report.badge;
   if(position.turn===playerSide&&!result)currentThreats=coach.checkArrows(position,language);
   const ru=$('coach').lang==='ru', show=!!tip&&hintPosition===position&&!pendingPromotion;
   $('coach').hidden=!report&&!tip;
-  $('coach-name').textContent=selectedBot.name+' · '+(selectedBot.beginner?(language==='ru'?'Тренер для новичков':'Beginner coach'):selectedBot.elo+' Elo');
+  $('coach-name').textContent=onlineReplay?(language==='ru'?'Разбор партии':'Game review'):selectedBot.name+' · '+(selectedBot.beginner?(language==='ru'?'Тренер для новичков':'Beginner coach'):selectedBot.elo+' Elo');
   if(shownReport!==report){
     $('coach-why').open=false;
     shownReport=report;
@@ -449,7 +456,7 @@ function refreshLesson(){
     for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
       $(id).hidden=!value;$(id).textContent=value;
     }
-    $('coach-next').hidden=nextReviewMoment(history.length)<0;
+    $('coach-next').hidden=onlineReplay||nextReviewMoment(history.length)<0;
     $('retry-move').hidden=reviewMode||!!pendingPromotion;
   }
   if(show){
@@ -901,7 +908,7 @@ function readBotArchive(){
   return {recent:[],pinned:null};
 }
 let botArchive=readBotArchive();
-let statsReplays=[],replayFromStats=false;
+let statsReplays=[],replayFromStats=false,onlineReplay=false,replayFromLobby=false;
 const archiveText=(en,ru)=>language==='ru'?ru:en;
 function updateBotArchive(next){
   botArchive=next;
@@ -915,7 +922,7 @@ function archiveBotGame(){
   const saved=updateBotArchive({...botArchive,recent:[entry,...botArchive.recent].slice(0,3)});
   if(!saved)$('bot-archive-status').textContent=archiveText('Browser storage unavailable. Games will be lost when you close this page.','Хранилище браузера недоступно. Партии пропадут после закрытия страницы.');
 }
-function openArchivedGame(entry,status,fromStats){
+function openArchivedGame(entry,status,fromStats,fromLobby=false){
   const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:ratings.find(bot=>bot.name===entry.bot);
   if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
   let pos=entry.variant?variantPosition(entry.variant):engine.initial();
@@ -930,10 +937,15 @@ function openArchivedGame(entry,status,fromStats){
     frames.push({position:pos,lastMove:played,san,key:engine.key(pos),grade:entry.grades?.[index]??move.grade});
   }
   playerSide=entry.side;
+  if(fromLobby){stopOnline();heading.textContent=archiveText('Game review','Разбор партии')}
   startGame(bot,true);stopClock();cancelBot();botRound=null;
+  onlineReplay=!!entry.owner;
+  $('restart').hidden=onlineReplay;
+  if(onlineReplay)heading.textContent=archiveText('Game review','Разбор партии');
   replayFromStats=fromStats;
+  replayFromLobby=fromLobby;
   $('lobby').hidden=true;
-  $('choose-other').textContent=fromStats?archiveText('← Statistics','← Статистика'):tr('← Боты');
+  $('choose-other').textContent=fromLobby?tr('← Лобби'):fromStats?archiveText('← Statistics','← Статистика'):tr('← Боты');
   if(entry.owner)$('bot-rating').textContent=entry.isBot?archiveText('Bot','Бот'):archiveText('Player','Игрок');
   reviewMode=true;lossMenuDismissed=true;
   timeline=frames.map(frame=>({...frame,chatter:[],said:new Map()}));
@@ -1040,6 +1052,9 @@ async function rewardWin(){
 }
 function startGame(bot,keepColor=false){
   replayFromStats=false;
+  onlineReplay=replayFromLobby=false;
+  $('restart').hidden=false;
+  $('review-error').textContent='';
   if(!online)$('choose-other').textContent=tr('← Боты');
   stopReviewPlayback();reviewMode=false;lossMenuDismissed=false;
   cinema.clear();victory.clear();
@@ -1714,6 +1729,7 @@ function scheduleBot(){if(online||reviewMode||replaySkipping||clockActive)return
   },1000);
 }
 $('choose-other').addEventListener('click',()=>{
+  if(replayFromLobby){replayFromLobby=false;showPage('multiplayer');return}
   if(!replayFromStats){showPage(online?'multiplayer':'singleplayer');return}
   replayFromStats=false;
   showPage('profile');
