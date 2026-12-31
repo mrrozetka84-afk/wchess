@@ -1,3 +1,5 @@
+import { endpoint } from './routes.js';
+
 // Each bot opts in with a voice id. Keys match the dialogue events in say().
 // Event names and game outcomes are from the bot's perspective.
 const packs={
@@ -22,7 +24,7 @@ function spokenText(text,language){
 export function createVoices(button,bus,language,request=fetch){
   const key='wchess.voices',cache=new Map();
   const speech=globalThis.speechSynthesis;
-  let utterance=null,comment='';
+  let utterance=null,comment='',speechRequest=null,fishRetryAt=0;
   function maleVoice(){
     const names=language==='ru'?/pavel|dmitry|dmitri|yuri|yuriy|николай|павел|дмитрий|юрий/i:/david|mark|george|daniel|alex|aaron|fred|james|ryan|guy|arthur|tom|matthew/i;
     const options=speech?.getVoices().filter(v=>v.lang.toLowerCase().startsWith(language)&&
@@ -33,18 +35,12 @@ export function createVoices(button,bus,language,request=fetch){
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   function update(){
     button.hidden=!selected;
-    const unavailable=selected==='steve'&&!maleVoice();
-    button.disabled=unavailable;
-    if(unavailable){
-      button.textContent=language==='ru'?'Нет мужского голоса':'No male voice available';
-      button.setAttribute('aria-pressed','false');
-      return;
-    }
     button.setAttribute('aria-pressed',String(enabled));
     button.textContent=language==='ru'?(enabled?'Голос вкл.':'Голос выкл.'):(enabled?'Voice on':'Voice off');
   }
   function stop(){
     version++;
+    speechRequest?.abort();speechRequest=null;
     if(utterance){utterance=null;speech.cancel()}
     if(source){source.stop();source=null}
     last=-Infinity;
@@ -81,13 +77,35 @@ export function createVoices(button,bus,language,request=fetch){
     source=node;
     node.start(ctx.currentTime+(ending ? .42 : event==='hello' ? 0 : .15));
   }
-  function speak(text){
+  async function speak(text){
     if(selected!=='steve')return;
     stop();comment=text;
-    if(!enabled||!text||!bus()||!globalThis.SpeechSynthesisUtterance)return;
+    const audio=enabled&&text&&bus();
+    if(!audio)return;
+    const id=version,lineText=spokenText(text,language);
+    if(Date.now()>=fishRetryAt){
+      const controller=new AbortController();speechRequest=controller;
+      try{
+        const response=await request(endpoint('steveVoice'),{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({text:lineText,language}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10500)])
+        });
+        if(!response.ok){
+          if(id===version)fishRetryAt=Date.now()+30000;
+          throw Error('Fish Audio unavailable');
+        }
+        const buffer=await audio.ctx.decodeAudioData(await response.arrayBuffer());
+        if(id!==version||!bus())return;
+        const node=audio.ctx.createBufferSource();node.buffer=buffer;
+        node.connect(audio.master);
+        node.onended=()=>{node.disconnect();if(source===node)source=null};
+        source=node;node.start();return;
+      }catch{}finally{if(speechRequest===controller)speechRequest=null}
+    }
+    if(id!==version||!globalThis.SpeechSynthesisUtterance)return;
     const voice=maleVoice();
     if(!voice)return;
-    const line=new SpeechSynthesisUtterance(spokenText(text,language));
+    const line=new SpeechSynthesisUtterance(lineText);
     line.voice=voice;line.lang=voice.lang;line.rate=.98;
     line.onend=line.onerror=()=>{if(utterance===line)utterance=null};
     utterance=line;speech.speak(line);

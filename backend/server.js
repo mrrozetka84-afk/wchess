@@ -18,6 +18,9 @@ const { port, hostname, publicOrigin } = config;
 const makeHandler=db=>service(db,repository(db),Number(process.env.SESSION_DAYS || 30));
 export function createApp(db, directory=dist, remote=null) {
   const handle = remote?.handle ?? makeHandler(db);
+  const fishKey=process.env.FISH_API_KEY?.trim();
+  const speechBudget=new Map();
+  let speechDay=-1,speechCharacters=0;
   const assets = new Map();
   function index(dir) {
    for(const entry of readdirSync(dir,{withFileTypes:true})) {
@@ -76,6 +79,28 @@ export function createApp(db, directory=dist, remote=null) {
     const ip = config.render ? (request.headers.get('x-forwarded-for') || peer).split(',').at(-1).trim() : publicOrigin && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(peer)
       ? request.headers.get('x-real-ip') || peer : peer;
     try {
+      if(action==='steveVoice'){
+        if(!fishKey){set.status=503;return {error:'Озвучка Fish Audio не настроена'}}
+        const {text,language}=body;
+        if(typeof text!=='string'||!text.trim()||text.length>640||/[<>\[\]]/.test(text)||!['ru','en'].includes(language)){
+          set.status=400;return {error:'Неверный текст озвучки'};
+        }
+        const {name}=cookies.wc?await handle({action:'inbox'},{cookies,ip,cookie}):{};
+        if(!name){set.status=401;return {error:'Войди в аккаунт'}}
+        const day=Math.floor(Date.now()/86400000);
+        if(day!==speechDay){speechDay=day;speechCharacters=0;speechBudget.clear()}
+        const used=speechBudget.get(name)??0;
+        if(used+text.length>24000||speechCharacters+text.length>100000){set.status=429;return {error:'Лимит озвучки на сегодня исчерпан'}}
+        speechBudget.set(name,used+text.length);speechCharacters+=text.length;
+        const audio=await fetch('https://api.fish.audio/v1/tts',{
+          method:'POST',headers:{Authorization:'Bearer '+fishKey,'Content-Type':'application/json',model:'s3-pro-free'},
+          body:JSON.stringify({text,language,reference_id:'cc85e8d0611e4b3eb4efcc8b372c310d',format:'mp3'}),
+          signal:AbortSignal.timeout(9000)
+        }).catch(()=>null);
+        if(!audio?.ok){set.status=503;return {error:'Озвучка Fish Audio временно недоступна'}}
+        set.headers['content-type']='audio/mpeg';
+        return audio.arrayBuffer();
+      }
       return await handle({...body,action},{cookies,ip,cookie});
     } catch (error) {
       if(!error.status) console.error(error);
