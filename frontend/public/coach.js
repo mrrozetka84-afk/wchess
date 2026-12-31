@@ -93,7 +93,7 @@ export function createCoach(E) {
     return arrows;
   }
 
-  function feedback(pos,move,lesson,elo,lang,history,beginner=false) {
+  function feedback(pos,move,lesson,elo,lang,history,beginner=false,opponent=false) {
     const actual=lesson.ranked.find(item=>same(item.m,move));
     if(!actual) return null;
     const {best}=lesson, loss=best.score-actual.score;
@@ -103,6 +103,47 @@ export function createCoach(E) {
       {p:'the pawn',n:'the knight',b:'the bishop',r:'the rook',q:'the queen',k:'the king'}[t]);
     const route=m=>E.square(m.from)+' → '+E.square(m.to);
     const label=m=>(beginner||elo<800)&&!m.castle&&!m.promo?E.notation(pos,m)+' ('+route(m)+')':E.notation(pos,m);
+    function explainIdea(m,after,type){
+      const to=E.square(m.to),own={...after,turn:pos.turn,ep:-1};
+      const attacker=say(opponent?'я нападаю':'ты нападаешь',opponent?'I attack':'you attack');
+      const reachable=E.legal(own).filter(x=>x.from===m.to);
+      const targets=reachable.filter(x=>after.board[x.to]).sort((a,b)=>E.values[captured(own,b)]-E.values[captured(own,a)]);
+      if(targets.length>1&&E.values[captured(own,targets[1])]>=300){
+        const [a,b]=targets;
+        return say(`С ${to} фигура нападает сразу на ${piece(captured(own,a))} на ${E.square(a.to)} и ${piece(captured(own,b))} на ${E.square(b.to)}. Это вилка: сопернику нужно защитить обе фигуры.`,
+          `From ${to} the piece attacks both ${piece(captured(own,a))} on ${E.square(a.to)} and ${piece(captured(own,b))} on ${E.square(b.to)}. This fork forces the opponent to deal with two threats.`);
+      }
+      if(type==='p'){
+        const step=pos.turn==='w'?-8:8;
+        const squares=[-1,1].filter(dx=>m.to%8+dx>=0&&m.to%8+dx<8).map(dx=>m.to+step+dx);
+        const center=squares.filter(i=>[27,28,35,36].includes(i));
+        const freed=[m.from-step-1,m.from-step+1].filter(i=>Math.abs(i%8-m.from%8)===1&&pos.board[i]?.toLowerCase()==='b'&&E.color(pos.board[i])===pos.turn);
+        if(center.length&&freed.length)return say(`Пешка на ${to} контролирует ${E.square(center[0])}. Она освободила диагональ для слона на ${E.square(freed[0])} — теперь его можно вывести в игру.`,
+          `The pawn on ${to} controls ${E.square(center[0])} and opens a diagonal for the bishop on ${E.square(freed[0])}. Now that bishop can develop.`);
+        const defended=squares.find(i=>after.board[i]&&E.color(after.board[i])===pos.turn);
+        if(defended!==undefined)return say(`С ${to} пешка защищает ${piece(after.board[defended].toLowerCase())} на ${E.square(defended)}. Если соперник возьмёт эту фигуру, пешка сможет ответить взятием по диагонали.`,
+          `The pawn on ${to} guards ${piece(after.board[defended].toLowerCase())} on ${E.square(defended)}. It can recapture diagonally if that piece is taken.`);
+        if(!targets.length)return say(`Пешка на ${to} держит ${squares.map(E.square).join(' и ')}. На этих полях сопернику придётся считаться с её взятием.`,
+          `The pawn on ${to} guards ${squares.map(E.square).join(' and ')}. An enemy piece on either square can be captured.`);
+      }
+      if(targets.length){
+        const target=targets[0],victim=piece(captured(own,target)),square=E.square(target.to);
+        const protectedPiece=E.legal(after).some(r=>r.from===target.to&&r.to===m.to);
+        if(protectedPiece)return say(`С ${to} ${attacker} на ${victim} на ${square}. Но эта фигура тоже атакует ${to} — проверь, кто сможет взять в ответ.`,
+          `From ${to} ${attacker} ${victim} on ${square}. It also attacks ${to}, so check who can recapture.`);
+        const defended=E.legal(E.make(own,target)).some(r=>r.to===target.to);
+        return say(`С ${to} ${attacker} на ${victim} на ${square}. `+(defended?'Есть ответное взятие, поэтому сначала посчитай размен.':'Сейчас эту фигуру можно забрать без ответного взятия.'),
+          `From ${to} ${attacker} ${victim} on ${square}. `+(defended?'Count the exchange first: a recapture is possible.':'Right now there is no recapture.'));
+      }
+      const center=reachable.filter(x=>[27,28,35,36].includes(x.to)).map(x=>E.square(x.to));
+      if(center.length&&(type==='n'||type==='b'))return say(`С ${to} ${opponent?'я контролирую':'ты контролируешь'} ${center.join(' и ')}. Так ${opponent?'тебе':'сопернику'} сложнее занять центр пешками.`,
+        `From ${to} ${opponent?'I':'you'} control ${center.join(' and ')}. That makes it harder for ${opponent?'you':'the opponent'} to occupy the center with pawns.`);
+      if(type==='k')return say(`Король переходит на ${to}. Проверь, какие поля вокруг него контролирует соперник: при следующем шахе потребуется путь отхода.`,
+        `The king moves to ${to}. Check the squares around it: the king needs an escape route if checked again.`);
+      const old=E.legal(pos).filter(x=>x.from===m.from).length;
+      return say(`На ${to} у фигуры ${reachable.length} доступных ходов вместо ${old}. `+(reachable.length>old?'Теперь её проще подключить к атаке.':'Сравни, какие поля она контролировала до хода и какие защищает сейчас.'),
+        `On ${to} the piece has ${reachable.length} legal moves instead of ${old}. `+(reachable.length>old?'It can join the attack more easily.':'Compare the squares it covered before and after the move.'));
+    }
     const describe=item=>{
       const {m,score}=item, after=E.make(pos,m), to=E.square(m.to);
       const target=captured(pos,m), type=pos.board[m.from].toLowerCase();
@@ -111,13 +152,19 @@ export function createCoach(E) {
         say('После любого ответа — мат. Например, ','Every reply allows mate. For example, ')+
         E.notation(after,item.reply)+' '+E.notation(E.make(after,item.reply),item.continuation)+'.';
       if(score>=mate-20&&score<mate-2&&item.reply)return say('Этот ход ведёт к форсированному мату.','This move leads to a forced mate.');
-      if(score===mate)return say('Мат! Нет ни одного способа снять шах.','Checkmate! There is no legal answer to the check.');
+      if(score===mate){
+        const king=E.square(after.board.indexOf(after.turn==='w'?'K':'k'));
+        return say(`Мат! Король на ${king} под шахом. Он не может уйти, а шахующую фигуру нельзя взять или перекрыть её атаку.`,
+          `Checkmate! The king on ${king} is in check. It cannot escape, capture the attacker or block the check.`);
+      }
       if(item.draw)return say('Позиция сразу приводит к ничьей.','The position immediately ends in a draw.');
-      if(m.castle)return say('Король уходит из центра, а ладья выходит в игру.','Your king leaves the center and your rook comes into play.');
-      if(m.promo)return say('На '+to+' ты превращаешь пешку в '+piece(m.promo)+'.','Your pawn promotes on '+to+' ('+m.promo.toUpperCase()+').');
+      if(m.castle)return say(`Король уходит из центра на ${to}, а ладья встаёт на ${E.square(m.from+(m.castle==='k'?1:-1))}. Теперь ладью проще подключить к игре.`,
+        `The king leaves the center for ${to}, and the rook moves to ${E.square(m.from+(m.castle==='k'?1:-1))}. The rook is now easier to activate.`);
+      if(m.promo)return say('На '+to+' пешка превращается в '+piece(m.promo)+'.','The pawn promotes on '+to+' ('+m.promo.toUpperCase()+').');
       if(target){
-        const take=say('Ты забираешь '+piece(target)+(m.ep?' на проходе':' на '+to)+'.','You take '+piece(target)+(m.ep?' en passant':' on '+to)+'.');
-        if(reply?.to===m.to&&captured(after,reply))return take+say(' Но соперник может взять в ответ: ',' The opponent can recapture: ')+E.notation(after,reply)+'.';
+        const take=say((opponent?'Я забираю ':'Ты забираешь ')+piece(target)+(m.ep?' на проходе':' на '+to)+'.',(opponent?'I take ':'You take ')+piece(target)+(m.ep?' en passant':' on '+to)+'.');
+        if(beginner&&reply?.to!==m.to&&!E.legal(after).some(r=>r.to===m.to))return take+say(' На этом поле нет ответного взятия.',' There is no recapture on that square.');
+        if(reply?.to===m.to&&captured(after,reply))return take+say(' Возможное ответное взятие: ',' A possible recapture is ')+E.notation(after,reply)+'.';
         return take;
       }
       if(E.check(after)){
@@ -129,7 +176,9 @@ export function createCoach(E) {
         }
         return reply?say('Шах: соперник может защититься ходом ','Check: the opponent can respond with ')+E.notation(after,reply)+'.':say('Сопернику нужно снять шах.','The opponent must answer the check.');
       }
-      if(E.check(pos))return say('Так ты снимаешь шах.','That gets you out of check.');
+      if(E.check(pos))return say(`Шах снят: ${type==='k'?'король уходит на безопасное поле '+to:'фигура на '+to+' перекрывает линию атаки'}.`,
+        `The check is stopped: ${type==='k'?'the king moves to safety on '+to:'the piece on '+to+' blocks the attack'}.`);
+      if(beginner)return explainIdea(m,after,type);
       // Only name targets that the moved piece can legally take on its next turn.
       const own={...after,turn:pos.turn,ep:-1};
       const targets=E.legal(own).filter(x=>x.from===m.to&&own.board[x.to])
@@ -166,12 +215,16 @@ export function createCoach(E) {
       return moves.join('  ');
     };
     let text=describe(actual),alternative='',variation='';
-    if(badge==='book')text=say('Известный дебютный ход. ','A known opening move. ')+text;
+    if(badge==='book'&&!beginner)text=say('Известный дебютный ход. ','A known opening move. ')+text;
     if(badge==='great')text=say('Другие ходы заметно хуже. ','Other moves are significantly worse. ')+text;
     if(badge==='tricky')text=say('Сопернику важно найти точный ответ. ','The opponent needs to find an accurate reply. ')+text;
     if(badge==='miss'&&best.score===mate)text=say('Здесь можно было поставить мат сразу. ','You had mate in one here. ')+text;
     const after=E.make(pos,move),r=actual.reply;
-    if(actual.score<=-mate+1&&r)text=say('Я могу сразу поставить мат — ','I can mate immediately with ')+E.notation(after,r)+'.';
+    if(actual.score<=-mate+1&&r){
+      text=say(opponent?'Ты можешь сразу поставить мат — ':'Соперник может сразу поставить мат — ',opponent?'You can mate immediately with ':'The opponent can mate immediately with ')+E.notation(after,r)+'.';
+      if(beginner)text+=say(` После этого шаха у короля на ${E.square(after.board.indexOf(pos.turn==='w'?'K':'k'))} нет ни одного безопасного поля.`,
+        ` After that check the king on ${E.square(after.board.indexOf(pos.turn==='w'?'K':'k'))} has no safe square.`);
+    }
     else if(r&&actual.continuation&&actual.follow&&loss>=45&&E.check(E.make(after,r))&&captured(E.make(E.make(after,r),actual.continuation),actual.follow)){
       const check=E.make(after,r),p=E.make(check,actual.continuation);
       const san=E.notation(after,r),escape=E.notation(check,actual.continuation),take=E.notation(p,actual.follow);
@@ -179,7 +232,7 @@ export function createCoach(E) {
         'After '+san+' you must answer the check. For example, after '+escape+' I take '+piece(captured(p,actual.follow))+' with '+take+'.');
     }
     else if(r&&loss>=45&&captured(after,r)){
-      text=say('Соперник может забрать ','The opponent can take ')+piece(captured(after,r))+say(' на ',' on ')+E.square(r.to)+say(' ходом ',' with ')+E.notation(after,r)+'.';
+      text=say(opponent?'Ты можешь забрать ':'Соперник может забрать ',opponent?'You can take ':'The opponent can take ')+piece(captured(after,r))+say(' на ',' on ')+E.square(r.to)+say(' ходом ',' with ')+E.notation(after,r)+'.';
       if(actual.continuation&&(beginner||elo>=1200)){
         const replyPos=E.make(after,r),response=actual.continuation;
         if(captured(replyPos,response))text+=say(' В ответ можно взять ',' You can take ')+piece(captured(replyPos,response))+say(' ходом ',' with ')+E.notation(replyPos,response)+'.';
@@ -191,7 +244,7 @@ export function createCoach(E) {
       text+=say(' Это ещё и шах.',' This also gives check.');
     if(loss>=25){
       alternative=say('Лучше сыграть ','Better: ')+label(best.m)+'. '+describe(best);
-      if(best.score>-mate+1&&actual.score<=-mate+1) alternative+=say(' Так у меня нет мата в один ход.',' This stops my mate in one.');
+      if(best.score>-mate+1&&actual.score<=-mate+1) alternative+=say(opponent?' Так у тебя нет мата в один ход.':' Так у меня нет мата в один ход.',opponent?' This stops your mate in one.':' This stops my mate in one.');
       if(!beginner&&elo>=1600&&loss<mate/2)alternative+=say(' Выигрыш в оценке ≈ ',' Estimated improvement ≈ ')+(loss/100).toFixed(2)+'.';
     }
     if(!beginner&&elo>=2000&&best.reply)variation=say('Мой вариант · ','My line · ')+line(loss>=25?best:actual);

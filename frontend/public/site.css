@@ -403,6 +403,16 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 #better-line{border-inline-start:2px solid #87dfbb;padding-left:9px;margin-top:8px;color:#c5f1df}
 #coach-line{font:13px/1.6 Consolas,monospace;margin-top:7px;color:var(--accent)}
 #coach{order:-2}
+.steve-coach .game-panel{display:flex;flex-direction:column}
+.steve-coach .game-panel>*{flex-shrink:0}
+.steve-coach #coach{order:-4}
+.steve-coach #outcome{order:-3}
+.steve-coach #coach-why summary,.steve-coach #hint-why summary{display:none}
+.steve-coach #comment,.steve-coach #suggestion,.steve-coach #better-line{font-size:14px;line-height:1.5;margin:6px 0}
+.steve-coach #better-line{color:#a7f5cb}
+.steve-coach #coach-next{background:var(--accent);color:#102035;flex:1;min-height:42px}
+.steve-review .mode-switch,.steve-review .game-status{display:none}
+.steve-review #move-nav{order:-2}
 .watch-help,#watch-opening{font-size:14px;color:var(--muted)}
 #watch-top{margin-bottom:14px}
 #watch-top strong{flex-basis:240px}

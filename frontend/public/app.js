@@ -321,14 +321,15 @@ let shownReport=null, currentThreats=[];
 const playerPly=()=>playerSide==='w'?1:2;
 function reviewPly(){
   const n=history.length;
+  if(reviewMode&&selectedBot.beginner)return n;
   return position.turn===playerSide?n-1:n;
 }
 function reviewAt(n){
   const before=timeline[n-1],frame=timeline[n];
-  if(!frame?.lastMove||(!onlineReplay&&before?.position.turn!==playerSide))return null;
+  if(!frame?.lastMove||(!onlineReplay&&!selectedBot.beginner&&before?.position.turn!==playerSide))return null;
   if(!frame.analysis){
     const p=before.position;
-    frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang,timeline.slice(1,n).map(f=>f.san),selectedBot.beginner);
+    frame.analysis=coach.feedback(p,frame.lastMove,analyse(p),selectedBot.elo,$('coach').lang,timeline.slice(1,n).map(f=>f.san),selectedBot.beginner,p.turn!==playerSide);
   }
   return frame.analysis;
 }
@@ -343,6 +344,17 @@ $('retry-move').onclick=()=>{
 };
 // Focus the review on decisive moves, not every routine developing move.
 function nextReviewMoment(from){
+  if(selectedBot.beginner&&reviewMode){
+    for(let n=from+1;n<timeline.length;n++){
+      const {grade,lastMove,position}=timeline[n];
+      const before=timeline[n-1].position;
+      if(n===timeline.length-1||lastMove.castle||lastMove.promo||engine.check(position)||
+        (grade==='inaccuracy'&&before.turn===playerSide)||
+        ['brilliant','great','mate','miss','blunder','mistake','forced'].includes(grade)||
+        (before.board[lastMove.to]&&before.board[lastMove.to].toLowerCase()!=='p'))return n;
+    }
+    return -1;
+  }
   const next=[];
   for(let n=playerPly();n<timeline.length;n+=2){
     if(n<=from)continue;
@@ -367,7 +379,7 @@ function playToMoment(target){
     const n=history.length+1,done=n>=target;
     if(done)replaySkipping=false;
     goToMove(n,{internal:true,intermediate:!done});
-    if(!done)replayTimer=setTimeout(step,305);
+    if(!done)replayTimer=setTimeout(step,selectedBot.beginner?145:305);
     else replayTimer=null;
   }
   step();
@@ -380,9 +392,13 @@ function beginReview(){
       variant:room.variant,result:room.result},$('review-error'),false,true);
     return;
   }
-  if(online||!result||!timeline[playerPly()])return;
+  if(online||!result||!timeline[selectedBot.beginner?1:playerPly()])return;
   reviewMode=true;lossMenuDismissed=true;
   $('loss-menu').hidden=true;
+  if(selectedBot.beginner){
+    game.classList.add('steve-review');
+    $('coach-why').open=true;
+  }
   setMode(true);
   const target=nextReviewMoment(0);
   goToMove(0,{intermediate:true,internal:true});
@@ -415,7 +431,7 @@ function nextLine(pool,previous){
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   currentThreats=[];
-  $('review-game').hidden=reviewMode||!result||(online?!room?.moves.length:!timeline[playerPly()]);
+  $('review-game').hidden=reviewMode||!result||(online?!room?.moves.length:!timeline[selectedBot.beginner?1:playerPly()]);
   if(online||!training){
     lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
@@ -431,10 +447,10 @@ function refreshLesson(){
   $('coach').hidden=!report&&!tip;
   $('coach-name').textContent=onlineReplay?(language==='ru'?'Разбор партии':'Game review'):selectedBot.name+' · '+(selectedBot.beginner?(language==='ru'?'Тренер для новичков':'Beginner coach'):selectedBot.elo+' Elo');
   if(shownReport!==report){
-    $('coach-why').open=false;
+    $('coach-why').open=!!selectedBot.beginner;
     shownReport=report;
   }
-  if(!show)$('hint-why').open=false;
+  $('hint-why').open=show&&!!selectedBot.beginner;
   $('review').hidden=!report||show;
   $('hint-toggle').hidden=!tip||!!pendingPromotion;
   $('hint-toggle').textContent=show?(ru?'Скрыть':'Hide'):(ru?'Подсказка':'Hint');
@@ -452,11 +468,24 @@ function refreshLesson(){
       labels.push(item);
     }
     $('coach-key').replaceChildren(...labels);
-    $('comment').textContent=(selectedBot.avatar===akiAvatar?'Meow! ':'')+report.text;
+    const side=timeline[n-1].position.turn;
+    const actor=side===playerSide?(ru?'Твой ход':'Your move'):(ru?'Ход Steve':'Steve’s move');
+    $('comment').textContent=(selectedBot.avatar===akiAvatar?'Meow! ':'')+
+      (selectedBot.beginner&&reviewMode?actor+' · ':'')+report.text;
     for(const [id,value] of [['better-line',report.alternative],['coach-line',report.variation]]){
       $(id).hidden=!value;$(id).textContent=value;
     }
     $('coach-next').hidden=onlineReplay||nextReviewMoment(history.length)<0;
+    if(selectedBot.beginner&&reviewMode){
+      const end=timeline.at(-1).result;
+      if(n===timeline.length-1&&end.kind==='resign')$('comment').textContent+=ru?' На этом партия закончилась сдачей.':' The game ended here by resignation.';
+      $('coach-name').textContent=(ru?'Steve · Разбор партии':'Steve · Game review')+' · '+n+' / '+(timeline.length-1);
+      const next=timeline[n+1]?.lastMove;
+      if(next&&report.loss>=45&&report.arrows.some(a=>a.kind==='reply'&&a.from===next.from&&a.to===next.to)){
+        const reply=timeline[n+1].san;
+        $('comment').textContent+=(ru?' В партии так и произошло: ':' That is what happened in the game: ')+reply+'.';
+      }
+    }
     $('retry-move').hidden=reviewMode||!!pendingPromotion;
   }
   if(show){
@@ -1051,6 +1080,13 @@ async function rewardWin(){
  }
 }
 function startGame(bot,keepColor=false){
+  game.classList.toggle('steve-coach',!!bot.beginner);
+  game.classList.remove('steve-review');
+  if(bot.beginner&&!online){
+    training=true;
+    $('learn').setAttribute('aria-pressed','true');
+    $('duel').setAttribute('aria-pressed','false');
+  }
   replayFromStats=false;
   onlineReplay=replayFromLobby=false;
   $('restart').hidden=false;
@@ -1394,7 +1430,7 @@ function visibleCoachArrows(){
   if(online||!training||replaySkipping||pendingPromotion||premove||planner.active)return [];
   if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
   if(selected>=0||planner.hasMarks||hintPosition===position)return [];
-  if(position.turn===playerSide)return currentThreats;
+  if(position.turn===playerSide&&!(reviewMode&&selectedBot.beginner))return currentThreats;
   const frame=timeline[history.length];
   return report&&frame?.analysis===report?report.arrows:[];
 }
@@ -1474,8 +1510,15 @@ function renderStatus(){
   $('claim').hidden=reviewMode||replaySkipping||!reason;
   $('claim').textContent=tr('Заявить ничью · ')+tr(reason);
   $('outcome').hidden=!result;
-  $('loss-menu').hidden=online||reviewMode||lossMenuDismissed||!result||result.kind==='draw'||result.winner===playerSide;
+  $('loss-menu').hidden=online||reviewMode||selectedBot.beginner||lossMenuDismissed||!result||result.kind==='draw'||result.winner===playerSide;
   $('loss-review').disabled=!timeline[playerPly()];
+  if(reviewMode&&selectedBot.beginner){
+    const end=timeline.at(-1).result;
+    $('outcome').hidden=false;
+    $('score').textContent=end.kind==='draw'?'½–½':end.winner==='w'?'1–0':'0–1';
+    $('verdict').textContent=end.kind==='draw'?tr('Ничья'):end.kind==='mate'?tr('Мат'):tr('Сдача');
+    $('reward').textContent=end.reward||'';
+  }
   $('reward').textContent=result?.reward||'';
   let headline,detail;
   if(result){
@@ -1654,7 +1697,18 @@ function renderPromotion(){
   el.replaceChildren(label,choices,cancel);choices.children[0].focus?.();
 }
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
-function render(){archiveBotGame();refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
+function render(){
+  archiveBotGame();refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();
+  if(!online&&selectedBot.beginner&&result&&history.length&&!reviewMode&&botRound&&!botRound.reviewStarted){
+    const round=botRound;
+    round.reviewStarted=true;
+    setTimeout(()=>{
+      if(round===botRound&&!game.hidden&&result&&!reviewMode)cinema.after(()=>{
+        if(round===botRound&&!game.hidden&&result&&!reviewMode)beginReview();
+      });
+    },motionAllowed()?950:0);
+  }
+}
 function clickSquare(i){
   if(reviewMode||replaySkipping||moveSending||clockActive||planner.active)return;
   if(planning()){planSquare(i);return}
