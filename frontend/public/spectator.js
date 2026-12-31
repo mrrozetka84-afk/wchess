@@ -44,6 +44,7 @@ export function createSpectator(E,$,piece,opening,lang,effects=null){
     return describeSquare(E,frame?.pos,i,lang,frame?.last?.to===i?{san:line.moves[n-1],grade:frame.grade}:null);
   }});
   function reset(){
+    effects?.resetPlanner?.();
     if(line.game)effects?.clear();
     line.reset();drawn=-1;lastCode='';buttons=[];
     board.replaceChildren();list.replaceChildren();$('watch-view').hidden=true;
@@ -105,7 +106,7 @@ export function createSpectator(E,$,piece,opening,lang,effects=null){
   $('watch-prev').onclick=()=>jump(line.cursor-1);
   $('watch-next').onclick=()=>jump(line.cursor+1);
   $('watch-live').onclick=()=>jump(line.game.ply);
-  $('watch-flip').onclick=()=>{effects?.clear();flipped=!flipped;drawn=-1;draw()};
+  $('watch-flip').onclick=()=>{effects?.resetPlanner?.();effects?.clear();flipped=!flipped;drawn=-1;draw()};
   function receive(v,peer){
     if(v.unchanged)return;
     const live=line.game?.code===v.code&&!line.game.result&&line.cursor===line.game.ply;

@@ -2,6 +2,7 @@ import { finishers } from './finishers.js';
 import { createFinishers,paintFinisher } from './finisher-fx.js';
 import { avatars, validAvatar, adminAvatar, paintAvatar } from './avatars.js';
 import { createAdminDashboard } from './admin-dashboard.js';
+import { createPlanner } from './planner.js';
 import { setupDaily } from './daily.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
@@ -1239,78 +1240,21 @@ function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,vali
     title.append(detail);layer.append(title);
   }
 }
-const planLayer=$('plan-layer'),marks=new Map();
-let plannerOn=false,stroke=null;
-function setPlanner(on){
-  plannerOn=on;stroke=null;
-  planLayer.classList.toggle('active',on);
-  boardEl.inert=on;
-  $('planner-toggle').setAttribute('aria-pressed',String(on));
-  $('planner-help').hidden=!on;
-  drawMarks();
-}
-function resetPlanner(){marks.clear();setPlanner(false)}
-function markSquare(e){
-  const b=planLayer.getBoundingClientRect();
-  const x=Math.floor((e.clientX-b.left)*8/b.width),y=Math.floor((e.clientY-b.top)*8/b.height);
-  return x>=0&&x<8&&y>=0&&y<8?y*8+x:-1;
-}
-function drawMarks(){
-  drawCoachArrows();
-  planLayer.replaceChildren();
-  $('planner-clear').hidden=!marks.size;
-  function paint({from,to,color}){
-    if(to<0)return;
-    const x=from%8*100+50,y=(from>>3)*100+50;
-    const dx=(to%8-from%8)*100,dy=((to>>3)-(from>>3))*100;
-    const shape=document.createElementNS('http://www.w3.org/2000/svg',from===to?'circle':'path');
-    if(from===to){
-      shape.setAttribute('cx',x);shape.setAttribute('cy',y);shape.setAttribute('r',42);
-      shape.setAttribute('stroke',color);shape.setAttribute('stroke-width',9);
-      shape.setAttribute('fill','none');
-    }else{
-      const length=Math.hypot(dx,dy)-7,base=length-38;
-      shape.setAttribute('transform','translate('+x+' '+y+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')');
-      shape.setAttribute('d','M0 -9 H'+base+' V-26 L'+length+' 0 L'+base+' 26 V9 H0 Z');
-      shape.setAttribute('fill',color);
-    }
-    shape.setAttribute('opacity','.84');planLayer.append(shape);
-  }
-  marks.forEach(paint);if(stroke)paint(stroke);
-}
-$('planner-toggle').onclick=()=>{
-  if(clockActive||pendingPromotion||moveSending)return;
-  selected=-1;renderBoard();setPlanner(!plannerOn);
-};
-$('planner-clear').onclick=()=>{marks.clear();stroke=null;drawMarks()};
-planLayer.oncontextmenu=e=>e.preventDefault();
-planLayer.onpointerdown=e=>{
-  if(!plannerOn||stroke||![0,2].includes(e.button))return;
-  const from=markSquare(e);if(from<0)return;
-  e.preventDefault();planLayer.setPointerCapture(e.pointerId);
-  stroke={from,to:from,id:e.pointerId,color:e.shiftKey||e.button===2?'#ef4257':'#ffc04d'};
-  drawMarks();
-};
-planLayer.onpointermove=e=>{
-  if(stroke?.id!==e.pointerId)return;
-  const to=markSquare(e);if(to!==stroke.to){stroke.to=to;drawMarks()}
-};
-planLayer.onpointerup=e=>{
-  if(stroke?.id!==e.pointerId)return;
-  const to=markSquare(e),key=stroke.from+'-'+to;
-  const removed=marks.get(key)?.color===stroke.color;
-  if(to>=0){
-    if(removed)marks.delete(key);
-    else marks.set(key,{...stroke,to});
-  }
-  stroke=null;drawMarks();
-  if(!removed&&to>=0)planLayer.children[[...marks.keys()].indexOf(key)]?.classList.add('mark-ink');
-};
-planLayer.onlostpointercapture=planLayer.onpointercancel=e=>{
-  if(stroke?.id===e.pointerId){stroke=null;drawMarks()}
-};
+const planner=createPlanner({planLayer:$('plan-layer'),board:boardEl,toggle:$('planner-toggle'),
+  help:$('planner-help'),clear:$('planner-clear'),onDraw:drawCoachArrows,canToggle:()=>{
+    if(clockActive||pendingPromotion||moveSending)return false;
+    selected=-1;renderBoard();return true;
+  }});
+const setPlanner=planner.set,resetPlanner=planner.reset;
+const watchPlanner=createPlanner({planLayer:$('watch-plan-layer'),board:$('watch-board'),toggle:$('watch-planner-toggle')});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&plannerOn){e.preventDefault();setPlanner(false)}
+  const current=!$('watch-view').hidden?watchPlanner:!game.hidden?planner:null;
+  if(!current||document.querySelector('dialog[open]'))return;
+  if(e.key==='Escape'&&current.active){e.preventDefault();current.reset()}
+  if(e.key==='Tab'&&!e.repeat&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
+    !e.target.closest('input,textarea,select,[contenteditable]')&&!document.activeElement?.matches(':focus-visible')){
+    e.preventDefault();current.toggle();
+  }
 });
 let clockTimer=null,clockActive=false;
 function stopClock(){
@@ -1403,7 +1347,7 @@ createBoardInspector(boardEl,{
     }:null);
   },
   intercept:()=>{
-    if(!position||game.hidden||plannerOn||clockActive||pendingPromotion)return true;
+    if(!position||game.hidden||planner.active||clockActive||pendingPromotion)return true;
     if(planning()&&(premove||selected>=0)){cancelPlan();return true}
     return false;
   }
@@ -1432,9 +1376,9 @@ function resolvePlan(){
 }
 // A review is valid only on its own ply. After the bot moves, show live threats.
 function visibleCoachArrows(){
-  if(online||!training||replaySkipping||pendingPromotion||premove||plannerOn)return [];
+  if(online||!training||replaySkipping||pendingPromotion||premove||planner.active)return [];
   if(hintPosition===position&&lesson?.best&&selected<0)return [{kind:'hint',...lesson.best.m}];
-  if(selected>=0||marks.size||hintPosition===position)return [];
+  if(selected>=0||planner.hasMarks||hintPosition===position)return [];
   if(position.turn===playerSide)return currentThreats;
   const frame=timeline[history.length];
   return report&&frame?.analysis===report?report.arrows:[];
@@ -1697,7 +1641,7 @@ function renderPromotion(){
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
 function render(){archiveBotGame();refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();}
 function clickSquare(i){
-  if(reviewMode||replaySkipping||moveSending||clockActive||plannerOn)return;
+  if(reviewMode||replaySkipping||moveSending||clockActive||planner.active)return;
   if(planning()){planSquare(i);return}
   if(result||pendingPromotion||position.turn!==playerSide)return;
   if(i===selected){selected=-1;renderBoard();return;}
@@ -1786,7 +1730,7 @@ const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector(
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 const spectator=createSpectator(engine,$,(type,side,id)=>chessPiece(type,side,visibleSkin(id,skinToggle.checked)),moves=>tr(openingName(moves)),language,{
   play:(board,id,index)=>fxToggle.checked&&cinema.play(board,board,id,index),
-  clear:()=>cinema.clear()
+  clear:()=>cinema.clear(),resetPlanner:watchPlanner.reset
 });
 let watching='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;

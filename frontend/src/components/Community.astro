@@ -321,10 +321,14 @@
   <div id="watch-top">
     <strong id="watch-names"></strong>
     <button class="action" id="watch-flip"><span data-ru="Перевернуть">Flip board</span></button>
+    <button class="action" id="watch-planner-toggle" aria-pressed="false" aria-controls="watch-plan-layer"><span data-ru="Разметка">Planner</span> · Tab</button>
     <button class="action" id="watch-close"><span data-ru="К друзьям">Back to friends</span></button>
   </div>
   <div class="watch-layout">
-    <div class="board" id="watch-board" role="img" aria-label="Current position" data-ru-aria-label="Текущая позиция"></div>
+    <div class="watch-board-wrap">
+      <div class="board" id="watch-board" role="img" aria-label="Current position" data-ru-aria-label="Текущая позиция"></div>
+      <svg id="watch-plan-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
+    </div>
     <aside class="watch-details">
       <div id="watch-badge"></div>
       <p id="watch-status" role="status"></p>
