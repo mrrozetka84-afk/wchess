@@ -48,12 +48,12 @@
 .square.tip-from{box-shadow:inset 0 0 0 4px #205e95}
 .square.tip-to{box-shadow:inset 0 0 0 4px #176c53;background:#8acbb4}
   .talk-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-  #talk-name{color:#b4d7fa;font-size:14px}
+  #talk-name{color:var(--accent-soft);font-size:14px}
   #mute-talk{border:0;background:transparent;color:#aabed2;cursor:pointer;font-size:12px;padding:5px 0}
   #mute-talk:hover{color:white;text-decoration:underline}
   #talk p{margin:9px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
   #talk p:not(:last-child){color:#adbccc;font-size:13px}
-  #talk b{font-size:12px;color:#99c6eb;margin-right:8px;font-variant-numeric:tabular-nums}
+  #talk b{font-size:12px;color:var(--accent);margin-right:8px;font-variant-numeric:tabular-nums}
 .board-frame{position:relative;isolation:isolate}
 .board-frame .promotion{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;margin:0;padding:5px;border:0;background:#111b2bd9;border-radius:5px;flex-wrap:nowrap;gap:6px}
 .choices{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:min(98%,340px)}
@@ -205,5 +205,5 @@
 .board{user-select:none;-webkit-touch-callout:none}
 .board-inspector{position:fixed;z-index:1000;max-width:min(290px,calc(100vw - 16px));box-sizing:border-box;padding:10px 13px;border:1px solid var(--rule,#303b49);border-radius:8px;background:var(--panel,#151c27);color:var(--ink,#e7ebf1);box-shadow:0 6px 24px #0008;pointer-events:none;display:grid;gap:4px;overflow-wrap:anywhere;font-size:13px;text-align:left}
 .board-inspector strong{font-size:14px}
-.board-inspector span{color:var(--accent,#9bc7f5)}
+.board-inspector span{color:var(--accent,#ffab62)}
 .board-inspector p{margin:3px 0 0;color:var(--muted,#adbed3);line-height:1.4}
