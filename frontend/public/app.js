@@ -10,7 +10,7 @@ import { createVoices } from './voices.js';
 import { createCoach } from './coach.js';
 import { createSpectator } from './spectator.js';
 import { animateMove, motionAllowed } from './motion.js';
-import { cataloguePiece, knownModIds, variantPieceSVG, customTargets, pieceName as modPieceName } from './variants.js';
+import { cataloguePiece, knownModIds, variantPieceSVG, customTargets, variantPosition, pieceName as modPieceName } from './variants.js';
 import { createVariantUI } from './variant-ui.js';
 import { tr, language, localizeStatic, switchLanguage } from './locale.js';
 import { ChessEngine } from './engine.js';
@@ -894,6 +894,7 @@ function readBotArchive(){
   return {recent:[],pinned:null};
 }
 let botArchive=readBotArchive();
+let statsReplays=[],replayFromStats=false;
 const archiveText=(en,ru)=>language==='ru'?ru:en;
 function updateBotArchive(next){
   botArchive=next;
@@ -907,20 +908,26 @@ function archiveBotGame(){
   const saved=updateBotArchive({...botArchive,recent:[entry,...botArchive.recent].slice(0,3)});
   if(!saved)$('bot-archive-status').textContent=archiveText('Browser storage unavailable. Games will be lost when you close this page.','Хранилище браузера недоступно. Партии пропадут после закрытия страницы.');
 }
-function openArchivedGame(entry){
-  const bot=ratings.find(bot=>bot.name===entry.bot);
+function openArchivedGame(entry,status,fromStats){
+  const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:ratings.find(bot=>bot.name===entry.bot);
   if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
-  let pos=engine.initial();
+  let pos=entry.variant?variantPosition(entry.variant):engine.initial();
   const frames=[{position:pos,key:engine.key(pos)}];
-  for(const move of entry.moves){
-    const legal=engine.legal(pos),played=legal.find(m=>m.from===move.from&&m.to===move.to&&m.promo===move.promo);
-    if(!played){$('bot-archive-status').textContent=archiveText('This game could not be opened.','Не удалось открыть эту партию.');return}
+  for(const [index,move] of entry.moves.entries()){
+    const legal=engine.legal(pos),played=typeof move==='string'
+      ?legal.find(m=>engine.notation(pos,m,legal)===move)
+      :legal.find(m=>m.from===move.from&&m.to===move.to&&m.promo===move.promo);
+    if(!played){status.textContent=archiveText('This game could not be opened.','Не удалось открыть эту партию.');return}
     const san=engine.notation(pos,played,legal);
     pos=engine.make(pos,played);
-    frames.push({position:pos,lastMove:played,san,key:engine.key(pos),grade:move.grade});
+    frames.push({position:pos,lastMove:played,san,key:engine.key(pos),grade:entry.grades?.[index]??move.grade});
   }
   playerSide=entry.side;
   startGame(bot,true);stopClock();cancelBot();botRound=null;
+  replayFromStats=fromStats;
+  $('lobby').hidden=true;
+  $('choose-other').textContent=fromStats?archiveText('← Statistics','← Статистика'):tr('← Боты');
+  if(entry.owner)$('bot-rating').textContent=entry.isBot?archiveText('Bot','Бот'):archiveText('Player','Игрок');
   reviewMode=true;lossMenuDismissed=true;
   timeline=frames.map(frame=>({...frame,chatter:[],said:new Map()}));
   timeline.at(-1).result=entry.result;
@@ -929,24 +936,32 @@ function openArchivedGame(entry){
   setMode(true);
   goToMove(entry.moves.length);
 }
-function renderBotArchive(){
-  for(const [id,entries] of [['bot-pinned',botArchive.pinned?[botArchive.pinned]:[]],['bot-recent',botArchive.recent]]){
+function renderBotArchive(fromStats=false){
+  const pinned=botArchive.pinned;
+  const visiblePin=pinned&&(!pinned.owner||(fromStats&&pinned.owner===account))?[pinned]:[];
+  const status=$(fromStats?'stats-replay-status':'bot-archive-status');
+  const groups=fromStats?[
+    ['stats-pinned',visiblePin],['stats-player-recent',statsReplays.filter(entry=>!entry.isBot)],
+    ['stats-bot-recent',[...botArchive.recent,...statsReplays.filter(entry=>entry.isBot)].sort((a,b)=>(b.playedAt??0)-(a.playedAt??0)).slice(0,3)]
+  ]:[['bot-pinned',visiblePin],['bot-recent',botArchive.recent]];
+  for(const [id,entries] of groups){
     const list=$(id);list.replaceChildren();
     if(!entries.length){list.textContent=archiveText('No games yet.','Пока нет партий.');continue}
     for(const entry of entries){
       const row=document.createElement('div');row.className='bot-archive-row';
       const info=document.createElement('span');
       const outcome=entry.result.winner===entry.side?archiveText('Win','Победа'):entry.result.winner?archiveText('Loss','Поражение'):archiveText('Draw','Ничья');
-      info.textContent=entry.bot+' · '+outcome+' · '+new Date(entry.playedAt).toLocaleString(language,{dateStyle:'short',timeStyle:'short'});
-      const open=document.createElement('button');open.className='action';open.textContent=archiveText('Review','Разбор');open.onclick=()=>openArchivedGame(entry);
+      const date=entry.playedAt?new Date(entry.playedAt).toLocaleString(language,{dateStyle:'short',timeStyle:'short'}):'';
+      info.textContent=[entry.opponent??entry.bot,outcome,date].filter(Boolean).join(' · ');
+      const open=document.createElement('button');open.className='action';open.textContent=archiveText('Review','Разбор');open.onclick=()=>openArchivedGame(entry,status,fromStats);
       const pin=document.createElement('button');pin.className='action';
       const pinned=botArchive.pinned?.id===entry.id;
       pin.textContent=pinned?archiveText('Unpin','Открепить'):archiveText('Pin','Закрепить');
       pin.onclick=()=>{
         if(!pinned&&botArchive.pinned&&!confirm(archiveText('Replace the pinned game?','Заменить закреплённую партию?')))return;
         const saved=updateBotArchive({...botArchive,pinned:pinned?null:entry});
-        $('bot-archive-status').textContent=saved?'':archiveText('Could not save to browser storage.','Не удалось сохранить в браузере.');
-        renderBotArchive();
+        status.textContent=saved?'':archiveText('Could not save to browser storage.','Не удалось сохранить в браузере.');
+        renderBotArchive(fromStats);
       };
       row.append(info,open,pin);list.append(row);
     }
@@ -1017,6 +1032,8 @@ async function rewardWin(){
  }
 }
 function startGame(bot,keepColor=false){
+  replayFromStats=false;
+  if(!online)$('choose-other').textContent=tr('← Боты');
   stopReviewPlayback();reviewMode=false;lossMenuDismissed=false;
   cinema.clear();victory.clear();
   window.scrollTo(0,0);
@@ -1746,7 +1763,12 @@ function scheduleBot(){if(online||reviewMode||replaySkipping||clockActive)return
     finally{if(url)URL.revokeObjectURL(url);}
   },1000);
 }
-$('choose-other').addEventListener('click',()=>showPage(online?'multiplayer':'singleplayer'));
+$('choose-other').addEventListener('click',()=>{
+  if(!replayFromStats){showPage(online?'multiplayer':'singleplayer');return}
+  replayFromStats=false;
+  showPage('profile');
+  selectStats(true);
+});
 $('restart').addEventListener('click',()=>startGame(selectedBot,true));
 $('resign').addEventListener('click',()=>{if(online){requestRoom('resign');return}
   if(reviewMode||replaySkipping||result)return;
@@ -1820,6 +1842,8 @@ function showStats(stats){
  $('profile-tabs').hidden=!stats;
  selectStats(!!stats&&$('profile-stats-tab').getAttribute('aria-pressed')==='true');
  if(!stats)return;
+ statsReplays=stats.replays??[];
+ renderBotArchive(true);
  const put=(key,value)=>$('stat-'+key).textContent=value;
  for(const key of ['peak','earned','botWins'])put(key,stats[key]);
  const filter=$('stats-side');

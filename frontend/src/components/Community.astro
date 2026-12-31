@@ -121,6 +121,14 @@
     <small id="profile-message" role="status" aria-live="polite"></small>
   </div>
   <section id="player-stats" hidden>
+    <section class="bot-archive" aria-labelledby="stats-replay-title">
+      <h2 id="stats-replay-title" data-ru="Последние партии">Recent games</h2>
+      <p data-ru="Можно закрепить одну партию в этом браузере.">You can pin one game in this browser.</p>
+      <h3 data-ru="Закреплённая партия">Pinned game</h3><div id="stats-pinned"></div>
+      <h3 data-ru="Против игроков">Against players</h3><div id="stats-player-recent"></div>
+      <h3 data-ru="Против ботов">Against bots</h3><div id="stats-bot-recent"></div>
+      <p id="stats-replay-status" role="status"></p>
+    </section>
     <div class="stats-head">
       <h2 data-ru="Онлайн · классика">Online · Classic</h2>
       <select id="stats-side" aria-label="Piece color" data-ru-aria-label="Цвет фигур">

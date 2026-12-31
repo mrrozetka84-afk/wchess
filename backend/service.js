@@ -72,7 +72,18 @@ export function service(db, repo, days=30) {
    const rewards=one(`SELECT COALESCE(SUM(CASE WHEN "match" LIKE 'admin:%' THEN 0 ELSE amount END),0) AS earned,
      COUNT(CASE WHEN "match" LIKE 'bot:%' THEN 1 END) AS botWins
      FROM coin_rewards WHERE owner=?`,name);
-   return {...summarize(rows,name,rating(name)),...rewards};
+    const recent=statement(`SELECT code,data FROM rooms WHERE
+      (json_extract(data,'$.w')=? OR json_extract(data,'$.b')=?)
+      AND json_extract(data,'$.b') IS NOT NULL AND json_extract(data,'$.result') IS NOT NULL
+      AND (json_extract(data,'$.bot') IS NOT NULL)=?
+      ORDER BY COALESCE(json_extract(data,'$.finishedAt'),json_extract(data,'$.startsAt'),0) DESC,rowid DESC LIMIT 3`);
+    const replays=[0,1].flatMap(bot=>recent.all(name,name,bot).map(({code,data})=>{
+      const g=JSON.parse(data),side=g.w===name?'w':'b';
+      return {id:'online:'+code,owner:name,side,opponent:g[E.opposite(side)],isBot:!!g.bot,
+        playedAt:g.finishedAt??g.startsAt??null,moves:g.moves,grades:g.grades,variant:g.variant,
+        result:{kind:g.result.kind,winner:g.result.winner,reason:g.result.reason}};
+    }));
+    return {...summarize(rows,name,rating(name)),...rewards,replays};
  }
  const profile=name=>one('SELECT * FROM player_profiles WHERE name=?',name);
  // Publish only equipped skin IDs. Never trust a skin supplied with a move.
@@ -230,6 +241,7 @@ export function service(db, repo, days=30) {
    save(g);
  }
  function save(g){
+  if(g.b&&g.result&&!g.finishedAt)g.finishedAt=Date.now();
   if(g.b&&g.result?.kind==='mate'&&g.result.winner){
     const fx=g.bot?.side===g.result.winner?g.bot.finisher:wallet(g[g.result.winner]).activeFinisher;
     if(fx)g.result.finisher=fx;
