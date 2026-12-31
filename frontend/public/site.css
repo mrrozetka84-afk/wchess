@@ -614,6 +614,12 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
 }
 
 /* Profile customization */
+#daily-list{display:grid;gap:6px;margin:8px 0}
+#daily-list button{text-align:left}
+#daily-puzzle h3{font-size:14px;margin:10px 0}
+#daily-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,320px);aspect-ratio:1;margin:8px 0}
+#daily-board .square{position:relative;min-width:0;min-height:0;border-radius:0}
+#daily-status:not(:empty),#daily-reset{font-size:13px;color:var(--muted);padding:6px 0}
 .preset-avatar{
    background:var(--avatar-color) url('/avatar-atlas-v2.svg') var(--avatar-x) var(--avatar-y)/600% 600% no-repeat!important;
    color:#fff;overflow:hidden;image-rendering:auto

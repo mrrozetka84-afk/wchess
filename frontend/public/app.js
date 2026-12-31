@@ -2,6 +2,7 @@ import { finishers } from './finishers.js';
 import { createFinishers,paintFinisher } from './finisher-fx.js';
 import { avatars, validAvatar, adminAvatar, paintAvatar } from './avatars.js';
 import { createAdminDashboard } from './admin-dashboard.js';
+import { setupDaily } from './daily.js';
 import { createVictory, isNewOnlineWin } from './victory.js';
 import { openingLines } from './openings.js';
 import { attachGrade, assessMove } from './move-grades.js';
@@ -1785,6 +1786,7 @@ const spectator=createSpectator(engine,$,(type,side,id)=>chessPiece(type,side,vi
 let watching='',friendStamp='',lastDuel='';
 let searching=false,searchRequested=false;
 function stopOnline(){
+ closeDaily();
  adminDashboard.close();
  profileOpen=false;
  variantUI.close();variantUI.dismiss();$('variant-game-rules').hidden=true;
@@ -1862,6 +1864,7 @@ function showStats(stats){
  filter.onchange();
 }
 let profileTerms=null;
+const closeDaily=setupDaily($,engine,chessPiece,language,()=>profileOpen?account:'',showBalance);
 const adminDashboard=createAdminDashboard($,language,()=>profileOpen&&profileTerms?.admin&&profileTerms.name===account?account:'',()=>{
  if(!awaiting&&profileOpen)requestRoom('state');
 });
@@ -2084,7 +2087,7 @@ function displayRoom(data,action,extraPeer){
  }
  if(online&&(!g||!g.b||old?.code!==g.code)){showPage('multiplayer');return}
  $('auth-box').hidden=!!account;$('account-box').hidden=!account;
- if(!account){$('profile-tabs').hidden=true;selectStats(false);clearAdmin();profileTerms=null;searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
+ if(!account){closeDaily();$('profile-tabs').hidden=true;selectStats(false);clearAdmin();profileTerms=null;searching=searchRequested=false;variantUI.close();variantUI.dismiss();return}
  $('my-name').textContent=account;
  if(profileOpen){showStats(data.stats);showProfileSettings(data,action);return}
  if(data.offer){variantUI.showOffer(data.offer);return}

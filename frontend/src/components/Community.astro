@@ -32,6 +32,17 @@
 <div id="account-box" hidden><p><span data-ru="Игрок ·">Player ·</span> <strong id="my-name"></strong> <strong id="my-elo"></strong></p>
 <div id="profile-panel" hidden>
   <div class="profile-customize" id="profile-settings">
+    <details id="daily-menu">
+      <summary><span data-ru="Ежедневные задания">Daily tasks</span><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
+      <p id="daily-reset"></p>
+      <div id="daily-list"></div>
+      <div id="daily-puzzle" hidden>
+        <h3 id="daily-goal"></h3>
+        <div id="daily-board" class="board" role="group" aria-label="Puzzle board" data-ru-aria-label="Доска задания"></div>
+        <button type="button" class="action" id="daily-retry" data-ru="Начать заново">Restart</button>
+      </div>
+      <p id="daily-status" role="status"></p>
+    </details>
     <details id="avatar-menu">
       <summary><span id="profile-avatar" class="avatar" aria-hidden="true">G</span><span data-ru="Изменить аватарку">Change avatar</span><span aria-hidden="true" class="profile-chevron">⌄</span></summary>
       <div id="avatar-grid" role="group" aria-label="Choose avatar" data-ru-aria-label="Выбери аватарку"></div>

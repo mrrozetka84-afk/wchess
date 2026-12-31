@@ -3,6 +3,7 @@ import { finishers,finisherById } from '../frontend/public/finishers.js';
 import { renameAccount, renameTerms, normalizeName } from './profile.js';
 import { validAvatar, adminAvatar } from '../frontend/public/avatars.js';
 import { adminDashboard, playerKey } from './admin.js';
+import { dailyTasks, dailyRewardKey, solveTask } from './daily.js';
 import { summarize } from './stats.js';
 import { initialElo, eloChange, recordMove, quality } from './elo.js';
 import crypto from 'node:crypto';
@@ -322,7 +323,24 @@ export function service(db, repo, days=30) {
      });
      cookie('wc',next,lifetime);
    }
-   if(a==='adminDashboard'||a==='adminManage'){
+    if(a==='dailyTasks'||a==='dailySolve'){
+      if(!name)fail('Войди в аккаунт',401);
+      if(d.expectedName!==name)fail('Профиль изменился, открой его заново',409);
+      const daily=dailyTasks(),salt=repo.user(name).salt;
+      if(a==='dailyTasks')return {...daily,tasks:daily.tasks.map(task=>({...task,
+        completed:!!one('SELECT 1 FROM coin_rewards WHERE "match"=?',dailyRewardKey(salt,daily.day,task.id))}))};
+      if(d.day!==daily.day)fail('Дневные задания обновились',409);
+      const task=daily.tasks.find(task=>task.id===d.id);
+      if(!task)fail('Неизвестное задание');
+      const solution=solveTask(task,d.line);
+      if(!solution)return {incorrect:true};
+      if(!solution.solved)return solution;
+      return transaction(db,()=>{
+        const paid=run('INSERT OR IGNORE INTO coin_rewards VALUES(?,?,?)',dailyRewardKey(salt,daily.day,task.id),name,task.reward);
+        return {...solution,name,guest:visitor,reward:paid.changes?task.reward:0,...wallet(name)};
+      });
+    }
+    if(a==='adminDashboard'||a==='adminManage'){
      if(!name)fail('Войди в аккаунт',401);
      return transaction(db,()=>{
        const slot=adminSlot(name);
