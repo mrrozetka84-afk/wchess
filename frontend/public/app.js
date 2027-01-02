@@ -33,48 +33,19 @@ const cinema=createFinishers(()=>gameSound.voiceBus());
 document.addEventListener('contextmenu',e=>{
   if(e.target.closest?.('.board,.board-frame'))e.preventDefault();
 });
-function squareFace(palette,rows){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=rows.length;
- const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
- rows.forEach((row,y)=>[...row].forEach((key,x)=>{ctx.fillStyle=palette[key];ctx.fillRect(x,y,1,1)}));
- return canvas.toDataURL();
-}
-const cynAvatar=squareFace({
-  A:'#bfbab3',B:'#cbc8c2',C:'#dfdcd3',D:'#050605',E:'#141617',F:'#ead594',G:'#eccb78',H:'#dfe4e5',I:'#1e1f21'
-},[
-  'AAAAAAAA','AAAAAAAA','ABBCCCBA','ACCCCCCA','BCCDDDCB','DEFEEFED','CIGIIGIC','CCHHHHCC'
-]);
-const gracifyAvatar=squareFace({
-  A:'#eff4fc',B:'#2b72cb',C:'#d9e0f9',D:'#4779f2',E:'#4491ea',F:'#fcfafb',G:'#f4b99b',
-  H:'#97a6e5',I:'#6d7897',J:'#9499e0',K:'#0a7fda',L:'#d78370',M:'#bbc6f4',N:'#5e80d0',
-  O:'#0078cd',P:'#969ab5',Q:'#f8d1b1'
-},[
-  'AAABCAAA','DEEEDEED','CBFAFFBC','FFFAGAFF','FAHCGHCF','IJKGLKJI','MNOPPONM','GQQQQQQG'
-]);
-const allergiaAvatar=squareFace({
-  A:'#6e7c5c',B:'#929e79',C:'#7e8d68',D:'#74835f',E:'#899771',F:'#526044',
-  G:'#f0cbb2',H:'#606e50',I:'#46533a',J:'#f1f6ef',K:'#31422b',L:'#576548',
-  M:'#deaf93',N:'#fffefe',O:'#779364',P:'#fce1ce',Q:'#cb9e82',R:'#e6a19a'
-},[
-  'ABBCBBBA','BBBBBBBB','DBBEBEBD','CBBABFBC','CCGHCGCC','IJKGLKJI','MNOPPONM','QRPPPPRQ'
-]);
-const notblxyAvatar='/notblxy.svg';
-
-const steveAvatar=squareFace({
- A:'#24190f',B:'#36271a',C:'#473323',D:'#a8735b',E:'#b98269',F:'#94634e',
- G:'#e6e1de',H:'#554284',I:'#603828',J:'#713e31',K:'#442619',L:'#8d593f'
-},['ABBBCCBA','AABBBBBA','AFDEEDFA','FDEEDDDD','DGHDFHGD','FDDIIDDF','LLKJJKLL','LFKKKKFL']);
+const cynAvatar='/cyn.jpg';
+const gracifyAvatar='/gracify.jpg';
+const allergiaAvatar='/allergia.jpg';
+const steveAvatar='/steve.jpg';
 const akiAvatar='/aki.jpg';
-const wemmbuAvatar=squareFace({
- A:'#3e0349',B:'#c3ab10',C:'#9100cc',D:'#df00f8',E:'#200326'
-},['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
+const wemmbuAvatar='/wemmbu.jpg';
+const notblxyAvatar='/notblxy.svg';
 const ratings=[
   {elo:1, strength:2400, name:'Aki',symbol:'A',avatar:akiAvatar},
   {elo:2000,strength:400,beginner:true,voice:'steve',name:'steve',symbol:'S',avatar:steveAvatar},
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
-  {elo:1600,name:'notblxy',symbol:'N',avatar:notblxyAvatar},
   {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
 ];
 const silhouette={
@@ -708,7 +679,6 @@ function chooseBot(bot){
     CYN:language==='ru'?lines.hello[0]:'I think I remember how knights move.',
     gracify:language==='ru'?lines.hello[1]:'Let’s make this a good game.',
     Allergia:language==='ru'?'ALIEN GAMBIT!!!!':'Let’s play Minecraft instead.',
-    notblxy:notblxyComments.hello[0],
     Wemmbu:'You can have mid. I need height.'
   };
   $('bot-preview-line').textContent=greetings[bot.name];
@@ -984,7 +954,8 @@ function archiveBotGame(){
 }
 function openArchivedGame(entry,status,fromStats,fromLobby=false){
   const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:
-    ratings.find(bot=>bot.name===(entry.bot==='thebotaccount'?'notblxy':entry.bot));
+    ['thebotaccount','notblxy'].includes(entry.bot)?{name:'notblxy',symbol:'N',elo:1600,avatar:notblxyAvatar}:
+    ratings.find(bot=>bot.name===entry.bot);
   if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
   let pos=entry.variant?variantPosition(entry.variant):engine.initial();
   const frames=[{position:pos,key:engine.key(pos)}];
