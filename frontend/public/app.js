@@ -42,7 +42,7 @@ const wemmbuAvatar='/wemmbu.jpg';
 const notblxyAvatar='/notblxy.svg';
 const ratings=[
   {elo:1, strength:2400, name:'Aki',symbol:'A',avatar:akiAvatar},
-  {elo:2000,strength:400,beginner:true,voice:'steve',name:'steve',symbol:'S',avatar:steveAvatar},
+  {elo:1200,beginner:true,voice:'steve',name:'steve',symbol:'S',avatar:steveAvatar},
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
@@ -667,7 +667,7 @@ function showPage(page, push=true){
   });
 }
 navButtons.forEach(button=>button.addEventListener('click',()=>showPage(button.dataset.page)));
-let chosenBot=ratings[0];
+let chosenBot=ratings.find(bot=>bot.avatar===steveAvatar);
 const botButtons=new Map();
 function chooseBot(bot){
   chosenBot=bot;
@@ -691,7 +691,7 @@ for(const bot of ratings){
   button.innerHTML='<span class="bot-symbol"><img alt=""></span><span class="bot-name"></span><span class="bot-elo"></span>';
   button.querySelector('img').src=bot.avatar;
   button.querySelector('.bot-name').textContent=bot.name;
-  button.querySelector('.bot-elo').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
+  button.querySelector('.bot-elo').textContent=bot.elo+' ELO';
   button.onclick=()=>chooseBot(bot);
   botButtons.set(bot,button);
   $('bot-grid').append(button);
@@ -1120,7 +1120,7 @@ function startGame(bot,keepColor=false){
   if(bot.avatar===notblxyAvatar)say('hello');
   $('mute-talk').hidden=!!bot.beginner;
   voices.select(online?null:bot.voice);
-  $('bot-rating').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
+  $('bot-rating').textContent=bot.elo+' ELO';
   if(activeAvatar)paintAvatar($('player-avatar'),activeAvatar,playerName.textContent);
   else {
     paintAvatar($('player-avatar'),0,playerName.textContent);
