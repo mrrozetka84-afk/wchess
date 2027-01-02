@@ -180,7 +180,7 @@ function applySkin(skin){
 const fxToggle=$('show-finishers'),fxList=$('finishers-list'),fxDialog=$('finisher-dialog');
 const fxButtons=new Map();
 let ownedFinishers=new Set(),activeFinisher=null,previewItem=null;
-try{fxToggle.checked=localStorage.getItem('wchess.finishers')!=='off'}catch{}
+try{fxToggle.checked=localStorage.getItem('wchess.finishers')==='on'}catch{}
 fxToggle.onchange=()=>{
   try{localStorage.setItem('wchess.finishers',fxToggle.checked?'on':'off')}catch{}
   if(!fxToggle.checked)cinema.finish();
@@ -709,7 +709,6 @@ for(const bot of ratings){
     button.setAttribute('aria-label','Steve · '+label);
   }
   bot.thumbnail=button.querySelector('img');
-  button.style.setProperty('--delay',Math.min(7,$('bot-grid').childElementCount)*28+'ms');
   $('bot-grid').append(button);
 }
 document.querySelectorAll('[data-side]').forEach(button=>button.addEventListener('click',()=>{
@@ -1264,51 +1263,27 @@ function playKingCapture(){
 }
 function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,valid){
   layer.replaceChildren();
-  const motion=motionAllowed();
-  const cell=i=>boardEl.children[viewIndex(i)];
-  function effect(i,kind,tint){
+  function effect(i,tint){
     const node=document.createElement('span'),v=viewIndex(i);
-    node.className='fx-cell '+kind;
+    node.className='fx-cell';
     node.style.left=(v%8)*12.5+'%';node.style.top=(v>>3)*12.5+'%';
     if(tint)node.style.setProperty('--tint',tint);
     layer.append(node);return node;
   }
-  if(m&&motion){
-    animateMove(boardEl,before,m,free?chessPiece:matchPiece,viewIndex);
-    const lost=m.ep?(m.from&56)+m.to%8:m.to;
-    if(before.board[lost])effect(lost,'fx-ring','#f4e3ba');
-    if(m.castle||m.promo)effect(m.to,'fx-ring','#ffe39b');
-  }
+  if(m)animateMove(boardEl,before,m,free?chessPiece:matchPiece,viewIndex);
   if(!valid)return;
   const check=engine.check(position);
   if(!result&&check){
     const i=position.board.indexOf(position.turn==='w'?'K':'k');
-    cell(i).classList.add('danger');
-    if(motion)effect(i,'fx-ring','#ff7567');
     const alert=document.createElement('span');alert.className='fx-badge';alert.textContent='!';
-    effect(i,'','#bd403b').append(alert);
+    effect(i,'#bd403b').append(alert);
   }
   if(!result)return;
   for(const color of ['w','b']){
     const i=position.board.indexOf(color==='w'?'K':'k'),won=color===result.winner,draw=result.kind==='draw';
-    const base=effect(i,'',draw?'#516c88':won?'#f4d284':'#bd403b');
+    const base=effect(i,draw?'#516c88':won?'#f4d284':'#bd403b');
     const badge=document.createElement('span');badge.className='fx-badge'+(won?' champion':'');
     badge.textContent=draw?'½':won?'':result.kind==='mate'?'#':'×';base.append(badge);
-    if(motion){
-      cell(i).classList.add('finish');
-      effect(i,'fx-ring',draw?'#cee8ff':won?'#ffe39b':'#ff796b');
-      if(won)for(let j=0;j<12;j++){
-        const spark=document.createElement('i');spark.className='fx-spark';
-        spark.style.setProperty('--angle',j*30+'deg');base.append(spark);
-      }
-    }
-  }
-  if(motion){
-    const title=document.createElement('div'),detail=document.createElement('small');
-    title.className='fx-title';title.textContent=result.kind==='mate'?tr('Мат'):result.kind==='draw'?(result.reason==='Пат'?tr('Пат'):tr('Ничья')):tr('Сдача');
-    if(!free)detail.textContent=$('score').textContent+' · '+(result.kind==='draw'?tr('Ничья'):result.winner===playerSide?tr('Твоя победа'):tr('Победа ')+selectedBot.name);
-    if(free)detail.textContent=result.kind==='draw'?'½–½':result.winner==='w'?tr('Победа белых'):tr('Победа чёрных');
-    title.append(detail);layer.append(title);
   }
 }
 const planner=createPlanner({planLayer:$('plan-layer'),board:boardEl,toggle:$('planner-toggle'),
