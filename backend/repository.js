@@ -28,9 +28,10 @@ export function repository(sqlite) {
     issue: record => orm.insert(sessions).values(record).run(),
     current: name => orm.select().from(active).where(eq(active.name,name)).get()?.code,
     room: code => code ? orm.select().from(rooms).where(eq(rooms.code,code)).get()?.data : null,
-    saveRoom(game) {
+    saveRoom(game, {activate=true}={}) {
       const {code} = game;
       orm.insert(rooms).values({code,data:game}).onConflictDoUpdate({target:rooms.code,set:{data:game}}).run();
+      if (!activate) return;
       for (const name of [game.w,game.b]) if (name && name!==game.bot?.name)
         orm.insert(active).values({name,code}).onConflictDoUpdate({target:active.name,set:{code}}).run();
     }

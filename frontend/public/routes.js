@@ -7,7 +7,7 @@ export const groups = {
   admin: ['adminSelf','adminDashboard','adminManage'],
   voice: ['steveVoice'],
   account: ['inbox','changeNick','setAvatar','dailyTasks','dailySolve'],
-  games: ['state', 'create', 'join', 'move', 'resign', 'claim', 'cancel', 'findMatch', 'matchStatus', 'cancelSearch', 'setRules'],
+  games: ['state', 'create', 'join', 'move', 'captureKing', 'resign', 'claim', 'cancel', 'findMatch', 'matchStatus', 'cancelSearch', 'setRules'],
   social: ['friends', 'invite', 'befriend', 'unlink', 'challenge', 'decline', 'duel', 'watch'],
   wallet: ['botWin','buySkin','equipSkin','buyFinisher','equipFinisher']
 };

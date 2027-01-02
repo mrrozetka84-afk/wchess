@@ -75,7 +75,36 @@ test('Online bot games pay once for mate and leave Elo alone',async()=>{
     const result=await call('move',{code:g.code,ply:3,from:3,to:39});
     expect(result.balance).toBe(10);
     expect(result.game.result.eloChange).toBeUndefined();
+    expect(result.game.result.kingCapture).toBeNull();
+    const capture=await call('captureKing',{code:g.code,ply:4,from:39,to:60});
+    expect(capture.game.result.kingCapture).toEqual({from:39,to:60});
     expect((await call('state')).balance).toBe(10);
     expect((await call('state',{profile:true})).stats.botWins).toBe(1);
+  }finally{db.close()}
+});
+
+test('Only the winner can confirm a king capture, without adding a ply or paying again',async()=>{
+  const {db,call,repo}=setup();
+  try{
+    const E=ChessEngine(),pos=E.initial();
+    const g={code:'MATE',w:'bob',b:'alice',pos,keys:[E.key(pos)],moves:[],startsAt:0};
+    for(const [from,to] of [[53,45],[12,28],[54,38]]){
+      const legal=E.legal(g.pos),m=legal.find(m=>m.from===from&&m.to===to);
+      g.moves.push(E.notation(g.pos,m,legal));g.pos=E.make(g.pos,m);g.keys.push(E.key(g.pos));
+    }
+    repo.saveRoom(g);
+    const {game:mate,balance}=await call('move',{code:g.code,ply:3,from:3,to:39});
+    const capture={code:g.code,ply:4,from:39,to:60};
+    expect(mate.result.kingCapture).toBeNull();
+    await expect(call('captureKing',capture,'bob')).rejects.toMatchObject({status:409});
+    await expect(call('captureKing',{...capture,from:7})).rejects.toMatchObject({status:400});
+    await expect(call('move',capture)).rejects.toMatchObject({status:409});
+    const confirmed=await call('captureKing',capture);
+    expect(confirmed.game.result.kingCapture).toEqual({from:39,to:60});
+    expect(confirmed.game.moves).toEqual(mate.moves);
+    expect(confirmed.game.pos).toEqual(mate.pos);
+    expect(confirmed.game.result.eloChange).toEqual(mate.result.eloChange);
+    expect((await call('captureKing',capture)).balance).toBe(balance);
+    expect((await call('state',{},'bob')).game.result.kingCapture).toEqual({from:39,to:60});
   }finally{db.close()}
 });

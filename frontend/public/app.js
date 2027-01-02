@@ -304,6 +304,8 @@ markSkin();
 const pieceName={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 let sideChoice='w',playerSide='w',selectedBot=null,position=null,legalMoves=[],selected=-1,lastMove=null,history=[],keys=[],result=null,pendingPromotion=null;
 let worker=null,timer=null,job=0;
+let kingCaptureAnimation=null;
+const awaitingKingCapture=()=>!reviewMode&&result?.kingCapture===null;
 function cancelBot(){
   job++;
   clearTimeout(timer);timer=null;
@@ -386,6 +388,7 @@ function playToMoment(target){
   step();
 }
 function beginReview(){
+  if(awaitingKingCapture()||(result&&kingCaptureAnimation===result))return;
   if(online){
     if(!room?.result||!room.moves.length)return;
     const side=room.w===account?'w':'b',opponent=room[engine.opposite(side)];
@@ -432,7 +435,7 @@ function nextLine(pool,previous){
 function akiLine(previous){return nextLine(akiLines,previous)}
 function refreshLesson(){
   currentThreats=[];
-  $('review-game').hidden=reviewMode||!result||(online?!room?.moves.length:!timeline[selectedBot.beginner?1:playerPly()]);
+  $('review-game').hidden=reviewMode||!result||awaitingKingCapture()||kingCaptureAnimation===result||(online?!room?.moves.length:!timeline[selectedBot.beginner?1:playerPly()]);
   if(online||!coaching()){
     lesson=report=hintPosition=shownReport=null;
     $('coach').hidden=true;
@@ -671,6 +674,7 @@ function showPage(page, push=true){
   if(fxDialog.open){previewItem=null;fxDialog.close()}
   stopReviewPlayback();reviewMode=false;lossMenuDismissed=false;
   cinema.clear();victory.clear();
+  kingCaptureAnimation=null;
   voices.select(null);
   if(push && location.protocol!=='file:' && location.pathname!==pages[page])
     window.history.pushState(null,'',pages[page]);
@@ -1026,7 +1030,7 @@ function showBalance(data){
 if(fileWallet){
  try{showBalance({balance:Number(localStorage.getItem('wchess.coins'))})}catch{}
 }
-async function rewardWin(){
+async function rewardWin(showVictory=true){
  const round=botRound;
  if(!round||round.pending||round.paid||online||!result||result.winner!==playerSide)return;
  round.pending=true;
@@ -1050,8 +1054,9 @@ async function rewardWin(){
    round.paid=true;
    win.reward='+'+data.reward+' Wcoin';
    showBalance(data);
-   if(botRound===round&&result===win&&!online&&!game.hidden&&!document.hidden)
-     cinema.after(()=>victory.show(data.reward,data.balance));
+    if(showVictory&&botRound===round&&result===win&&!online&&!game.hidden&&!document.hidden)
+      cinema.after(()=>victory.show(data.reward,data.balance));
+    return data;
  }catch{win.reward=tr('Не удалось начислить Wcoin')}
  finally{
    round.pending=false;
@@ -1199,6 +1204,11 @@ const voices=createVoices($('voice-toggle'),gameSound.voiceBus,language);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){voices.stop();cinema.finish();victory.clear()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fxDialog.open)cinema.finish()});
 function playEffects(before,m,fresh=false){
+  if(awaitingKingCapture()){
+    if(m)gameSound('check');
+    paintEffects(before,m,position,null,boardEl,$('board-fx'),viewIndex,false,true);
+    return;
+  }
   if(fresh&&result?.kind==='mate'&&fxToggle.checked){
     const id=online?result.finisher:result.winner===playerSide?activeFinisher:null;
     const victim=position.board.indexOf(result.winner==='w'?'k':'K');
@@ -1215,6 +1225,33 @@ function playEffects(before,m,fresh=false){
     if(engine.check(position))gameSound('check');
   }
   paintEffects(before,m,position,result,boardEl,$('board-fx'),viewIndex,false,true);
+}
+function playKingCapture(){
+  const end=result, move=end.kingCapture;
+  const id=online?end.finisher:activeFinisher;
+  const reward=online?null:rewardWin(false);
+  const celebrate=async()=>{
+    const data=await reward;
+    if(result!==end||game.hidden||reviewMode||document.hidden||end.winner!==playerSide)return;
+    if(online)victory.show(end.rewardAmount,walletBalance);
+    else if(data)victory.show(data.reward,data.balance);
+  };
+  const reveal=()=>{
+    if(kingCaptureAnimation===end)kingCaptureAnimation=null;
+    if(result!==end||game.hidden||reviewMode)return false;
+    render();
+    return true;
+  };
+  $('board-fx').replaceChildren();
+  if(fxToggle.checked&&id&&cinema.play(boardEl.closest('.board-frame'),boardEl,id,viewIndex(move.to))){
+    cinema.after(()=>{if(reveal())celebrate()});
+    return;
+  }
+  if(!reveal())return;
+  const duration=animateMove(boardEl,position,move,matchPiece,viewIndex);
+  if(duration)setTimeout(celebrate,duration);
+  else celebrate();
+  gameSound('capture');
 }
 function paintEffects(before,m,position,result,boardEl,layer,viewIndex,free,valid){
   layer.replaceChildren();
@@ -1439,13 +1476,19 @@ function drawCoachArrows(){
   }
 }
 function renderBoard(){
-  const choices=selected>=0&&planning()?futureMoves(selected):legalMoves;
-  const children=[],checked=engine.check(position)?position.board.indexOf(position.turn==='w'?'K':'k'):-1;
+  const capture=!reviewMode&&result?.kingCapture&&kingCaptureAnimation!==result?result.kingCapture:null;
+  const shown=capture?engine.make({...position,turn:result.winner},capture):position;
+  const canCapture=awaitingKingCapture()&&result.winner===playerSide&&!moveSending;
+  const captures=canCapture?engine.kingCaptures(position,playerSide):[];
+  const choices=canCapture?captures:selected>=0&&planning()?futureMoves(selected):legalMoves;
+  const children=[],checked=!capture&&engine.check(position)?position.board.indexOf(position.turn==='w'?'K':'k'):-1;
   for(let view=0;view<64;view++){
-    const i=playerSide==='w'?view:63-view,r=i>>3,c=i%8,p=position.board[i],button=document.createElement('button');
+    const i=playerSide==='w'?view:63-view,r=i>>3,c=i%8,p=shown.board[i],button=document.createElement('button');
     button.type='button';button.className='square '+((r+c)%2?'dark':'light');
     if(lastMove&&(i===lastMove.from||i===lastMove.to||lastMove.castle&&(i===rookSquare(lastMove)||i===(lastMove.from+lastMove.to)/2)||lastMove.ep&&i===(lastMove.from&56)+lastMove.to%8))button.classList.add('last');
-    button.disabled=reviewMode||replaySkipping||!!result||!!pendingPromotion;
+    button.disabled=reviewMode||replaySkipping||!!pendingPromotion||!!result&&
+      !(canCapture&&captures.some(m=>m.from===i||(m.from===selected&&m.to===i)));
+    if(canCapture&&captures.some(m=>m.from===i))button.classList.add('king-capture-attacker');
     if(premove&&(i===premove.from||i===premove.to))button.classList.add('queued',i===premove.to?'queued-target':'queued-from');
     if(selected>=0)for(const m of choices){
       if(m.from!==selected)continue;
@@ -1471,7 +1514,7 @@ function renderBoard(){
     if(view>=56){const coord=document.createElement('span');coord.className='coord file';coord.textContent='abcdefgh'[c];button.append(coord);}
     if(i===lastMove?.to&&p&&selected<0&&!pendingPromotion)
       attachGrade(button,gradeAt(history.length),language);
-    button.addEventListener('click',()=>clickSquare(i));children.push(button);
+    button.addEventListener('click',event=>clickSquare(i,event.detail===0));children.push(button);
   }
   boardEl.replaceChildren(...children);
   drawCoachArrows();
@@ -1483,7 +1526,7 @@ function renderStatus(){
   const reason=!result&&mine&&!pendingPromotion?engine.claimable(position,keys):'';
   $('claim').hidden=reviewMode||replaySkipping||!reason;
   $('claim').textContent=tr('Заявить ничью · ')+tr(reason);
-  $('outcome').hidden=!result;
+  $('outcome').hidden=!result||awaitingKingCapture()||kingCaptureAnimation===result;
   $('loss-menu').hidden=online||reviewMode||selectedBot.beginner||lossMenuDismissed||!result||result.kind==='draw'||result.winner===playerSide;
   $('loss-review').disabled=!timeline[playerPly()];
   if(reviewMode&&selectedBot.beginner){
@@ -1508,6 +1551,12 @@ function renderStatus(){
   $('game-status').textContent=headline;$('game-detail').textContent=detail;
   if(online&&!result&&position.turn!==playerSide){$('game-status').textContent=tr('Ход соперника');$('game-detail').textContent=check?tr('Шах сопернику'):''}
   if(planning()&&!check)$('game-detail').textContent=tr('Можно сделать предход');
+  if(awaitingKingCapture()){
+    $('game-status').textContent=tr('Мат');
+    $('game-detail').textContent=result.winner===playerSide
+      ? (language==='ru'?'Выбери атакующую фигуру и возьми короля.':'Select an attacking piece and capture the king.')
+      : (language==='ru'?'Соперник должен взять короля.':'Waiting for your opponent to capture the king.');
+  }
   $('resign').disabled=reviewMode||replaySkipping||!!result||clockActive;
   if(clockActive){$('game-status').textContent=tr('До начала партии');$('game-detail').textContent=playerSide==='w'?tr('Ты играешь белыми'):tr('Ты играешь чёрными')}
 }
@@ -1529,6 +1578,7 @@ function goToMove(n,{internal=false,intermediate=false}={}){
   if(!internal)stopReviewPlayback();
   if(n===history.length){if(!intermediate)render();return}
   cinema.clear();victory.clear();
+  kingCaptureAnimation=null;
   voices.stop();
   cancelBot();
   clearPlan();
@@ -1673,7 +1723,7 @@ function renderPromotion(){
 $('promotion').onkeydown=e=>{if(e.key==='Escape')cancelPromotion()};
 function render(){
   archiveBotGame();refreshLesson();showEvaluation();renderBoard();renderStatus();renderHistory();renderPromotion();
-  if(!online&&selectedBot.beginner&&result&&history.length&&!reviewMode&&botRound&&!botRound.reviewStarted){
+  if(!online&&selectedBot.beginner&&result&&!awaitingKingCapture()&&kingCaptureAnimation!==result&&history.length&&!reviewMode&&botRound&&!botRound.reviewStarted){
     const round=botRound;
     round.reviewStarted=true;
     setTimeout(()=>{
@@ -1683,8 +1733,26 @@ function render(){
     },motionAllowed()?950:0);
   }
 }
-function clickSquare(i){
+function clickSquare(i,keyboard=false){
   if(reviewMode||replaySkipping||moveSending||clockActive||planner.active)return;
+  if(awaitingKingCapture()&&result.winner===playerSide){
+    const captures=engine.kingCaptures(position,playerSide);
+    const move=captures.find(m=>m.from===selected&&m.to===i);
+    if(move){
+      selected=-1;
+      if(online){
+        moveSending=true;renderBoard();requestRoom('captureKing',move);
+      }else{
+        result.kingCapture=move;
+        kingCaptureAnimation=result;
+        renderBoard();playKingCapture();
+      }
+    }else if(captures.some(m=>m.from===i)){
+      selected=selected===i?-1:i;renderBoard();
+      if(keyboard)boardEl.children[viewIndex(selected<0?i:captures[0].to)].focus();
+    }
+    return;
+  }
   if(planning()){planSquare(i);return}
   if(result||pendingPromotion||position.turn!==playerSide)return;
   if(i===selected){selected=-1;renderBoard();return;}
@@ -1718,6 +1786,7 @@ function commit(m){
   position=engine.make(position,valid);lastMove=valid;selected=-1;pendingPromotion=null;
   keys.push(engine.key(position));legalMoves=engine.legal(position);
   result=engine.outcome(position,keys);
+  if(result?.kind==='mate'&&result.winner===playerSide)result.kingCapture=null;
   if(!result&&position.turn!==playerSide){
     const reason=engine.claimable(position,keys);
     if(reason&&engine.evaluate(position)<=0)result={kind:'draw',reason};
@@ -1730,7 +1799,7 @@ function commit(m){
   render();
   if(queued){commit(queued);return}
   playEffects(before,valid,true);
-  if(result?.winner===playerSide)rewardWin();
+  if(result?.winner===playerSide&&!awaitingKingCapture())rewardWin();
   if(!result&&position.turn!==playerSide)scheduleBot();
 }
 function scheduleBot(){if(online||reviewMode||replaySkipping||clockActive)return;
@@ -1773,7 +1842,11 @@ let profileOpen=false,online=false,room=null,epoch=0,poll=null,queue=Promise.res
 const heading=game.querySelector('h1'),playerName=$('player-bar').querySelector('strong');
 function errorMsg(t){$('online-error').textContent=tr(t);$('online-error').hidden=!t}
 const spectator=createSpectator(engine,$,(type,side,id)=>chessPiece(type,side,visibleSkin(id,skinToggle.checked)),moves=>tr(openingName(moves)),language,{
-  play:(board,id,index)=>fxToggle.checked&&cinema.play(board,board,id,index),
+  play:(board,id,index,after)=>{
+    if(!fxToggle.checked||!cinema.play(board,board,id,index))return false;
+    if(after)cinema.after(after);
+    return true;
+  },
   clear:()=>cinema.clear(),resetPlanner:watchPlanner.reset
 });
 let watching='',friendStamp='',lastDuel='';
@@ -2104,14 +2177,15 @@ function displayRoom(data,action,extraPeer){
  $('play-friends').hidden=active||searching;
  if(active||searching)$('new-room').open=false;
  if(g?.code!==old?.code)$('copy-status').textContent='';
- $('resume-room').classList.toggle('primary',!g?.result);
+ const pendingCapture=g?.result?.kingCapture===null&&g[g.result.winner]===account;
+ $('resume-room').classList.toggle('primary',!g?.result||pendingCapture);
  $('resume-room').hidden=!g?.b||searching;
- $('resume-room').textContent=g?.result?tr('Посмотреть результат'):tr('Продолжить партию');
+ $('resume-room').textContent=g?.result&&!pendingCapture?tr('Посмотреть результат'):tr('Продолжить партию');
  if(!g?.b)return;
  if(online||action==='join'||action==='resume'||(old?.code===g.code&&!old.b)||(!g.result&&g.matchmade&&(wasSearching||action==='findMatch'||action==='matchStatus')))syncMatch(g);
 }
 function syncMatch(g){
- const stamp=g.code+'-'+g.moves.length+'-'+(g.result?.kind||'');
+ const stamp=g.code+'-'+g.moves.length+'-'+(g.result?.kind||'')+'-'+(g.result?.kingCapture?.from??'');
  if(seen===stamp)return;
  const first=!online,previous=position;
  if(first){
@@ -2134,20 +2208,23 @@ function syncMatch(g){
  if(g.result)stopClock();
  resetPlanner();
  const animate=!first&&history.length+1===g.moves.length;
- const celebrate=isNewOnlineWin(first,result,g.result,playerSide);
+ const capture=!first&&g.result?.kingCapture&&!result?.kingCapture;
+ const celebrate=g.result?.kingCapture===undefined&&isNewOnlineWin(first,result,g.result,playerSide);
  if(g.result?.winner===playerSide&&g.result.rewardAmount)g.result.reward='+'+g.result.rewardAmount+' Wcoin';
  if(g.result?.eloChange){
    const delta=g.result.eloChange[playerSide];
    g.result.reward=[(delta>0?'+':'')+delta+' Elo',g.result.reward].filter(Boolean).join(' · ');
  }
  position=g.pos;history=g.moves;lastMove=g.last||null;result=g.result;selected=-1;pendingPromotion=null;
+ if(capture)kingCaptureAnimation=result;
  legalMoves=engine.legal(position);keys=[];seen=stamp;
  const queued=resolvePlan();render();
  $('claim').hidden=!g.claim||!!result||playerSide!==position.turn;
  $('claim').textContent=tr('Заявить ничью');
  if(first&&!g.moves.length&&!result)startClock((g.localStart||0)-performance.now());
- if(animate)playEffects(previous,lastMove,!first);
- else if(result||engine.check(position))playEffects(null,null,!first&&!!result);
+ if(capture)playKingCapture();
+ else if(animate)playEffects(previous,lastMove,!first);
+ else if(!result?.kingCapture&&(result||engine.check(position)))playEffects(null,null,!first&&!!result);
  if(celebrate&&!document.hidden)cinema.after(()=>victory.show(g.result.rewardAmount,walletBalance));
  if(queued)commit(queued);
 }
@@ -2176,7 +2253,15 @@ function requestRoom(action,extra={}){
    if(generation===epoch&&action==='adminSelf')$('admin-status').textContent=language==='ru'?'Нет подтверждения. Открой профиль заново и проверь журнал.':'Unconfirmed. Reopen profile and check history.';
    else if(generation===epoch)errorMsg(tr('Нет связи с сервером. Повторяем подключение…'));
  }
- finally{if(generation===epoch){awaiting=false;if(action==='move')moveSending=false;if(action==='findMatch'||action==='cancelSearch'){searchRequested=false;$('find-match').disabled=false;$('cancel-search').disabled=false}}}
+ finally{if(generation===epoch){
+   awaiting=false;
+   if(action==='move'||action==='captureKing')moveSending=false;
+   if(action==='captureKing'&&awaitingKingCapture()){
+     renderBoard();
+     $('game-detail').textContent=language==='ru'?'Не удалось взять короля. Попробуй ещё раз.':'Could not capture the king. Try again.';
+   }
+   if(action==='findMatch'||action==='cancelSearch'){searchRequested=false;$('find-match').disabled=false;$('cancel-search').disabled=false}
+ }}
  });
 }
 $('auth-box').onsubmit=e=>{e.preventDefault();requestRoom(e.submitter?.value||'login',{name:$('nick').value,password:$('pass').value})};

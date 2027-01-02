@@ -89,10 +89,11 @@ export function animateMove(board, before, move, makePiece, view = identity, rev
       cell(to).append(pawn);
       play(pawn, path.frames.map(f=>({...f, opacity:f.offset < .84 ? 1 : 0})),
         {duration, fill:'both'}, () => pawn.remove());
-      play(img, [{opacity:0, scale:'.7'}, {opacity:1, scale:'1.1', offset:.65}, {opacity:1, scale:'1'}],
-        {duration:210, delay:duration * .8, easing:ease, fill:'backwards'});
-    }
+    play(img, [{opacity:0, scale:'.7'}, {opacity:1, scale:'1.1', offset:.65}, {opacity:1, scale:'1'}],
+      {duration:210, delay:duration * .8, easing:ease, fill:'backwards'});
   }
+  return promo&&!reverse?duration*.8+210:duration;
+}
 }
 
 export function stampPair(board, index) {

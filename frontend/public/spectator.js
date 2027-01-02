@@ -49,7 +49,7 @@ export function createSpectator(E,$,piece,opening,lang,effects=null){
     line.reset();drawn=-1;lastCode='';buttons=[];
     board.replaceChildren();list.replaceChildren();$('watch-view').hidden=true;
   }
-  function draw(){
+  function draw(force=false,showCapture=true){
     const v=line.game;
     if(!v)return;
     const n=line.cursor,latest=n===v.ply,{pos,last}=line.frames[n];
@@ -68,19 +68,21 @@ export function createSpectator(E,$,piece,opening,lang,effects=null){
     $('watch-next').disabled=!line.frames[n+1];
     $('watch-opening').textContent=pos.mods?say('Свои правила','Custom rules'):opening(line.moves.slice(0,n));
     const renderPiece=(type,side)=>piece(type,side,v.skins?.[side]??'classic');
-    if(n!==drawn||lastCode!==v.code){
+    const capture=latest&&showCapture?end?.kingCapture:null;
+    const shown=capture?E.make({...pos,turn:end.winner},capture):pos;
+    if(force||n!==drawn||lastCode!==v.code){
       board.replaceChildren(...Array.from({length:64},(_,j)=>{
-        const i=view(j),p=pos.board[i],cell=document.createElement('div');
+        const i=view(j),p=shown.board[i],cell=document.createElement('div');
         cell.className='square '+((i%8+(i>>3))%2?'dark':'light');
         if(last&&(i===last.from||i===last.to))cell.classList.add('last');
         if(p){
           cell.append(renderPiece(p.toLowerCase(),E.color(p)));
-          if(check&&p.toLowerCase()==='k'&&E.color(p)===pos.turn)cell.classList.add('checked');
+          if(!capture&&check&&p.toLowerCase()==='k'&&E.color(p)===pos.turn)cell.classList.add('checked');
         }
         if(p&&last?.to===i)attachGrade(cell,line.frames[n].grade,lang);
         return cell;
       }));
-      if(lastCode===v.code&&drawn>=0&&Math.abs(n-drawn)===1)
+      if(!force&&lastCode===v.code&&drawn>=0&&Math.abs(n-drawn)===1)
         animateMove(board,line.frames[Math.min(n,drawn)].pos,line.frames[Math.max(n,drawn)].last,renderPiece,view,n<drawn);
       drawn=n;lastCode=v.code;
     }
@@ -102,25 +104,34 @@ export function createSpectator(E,$,piece,opening,lang,effects=null){
       if(y<0||y+b.offsetHeight>list.clientHeight)list.scrollTop=b.offsetTop-list.clientHeight/2;
     }
   }
-  function jump(n){effects?.clear();line.seek(n);draw()}
+  function jump(n){effects?.clear();line.seek(n);draw(true)}
   $('watch-prev').onclick=()=>jump(line.cursor-1);
   $('watch-next').onclick=()=>jump(line.cursor+1);
   $('watch-live').onclick=()=>jump(line.game.ply);
   $('watch-flip').onclick=()=>{effects?.resetPlanner?.();effects?.clear();flipped=!flipped;drawn=-1;draw()};
   function receive(v,peer){
     if(v.unchanged)return;
-    const live=line.game?.code===v.code&&!line.game.result&&line.cursor===line.game.ply;
+    const live=line.game?.code===v.code&&(!line.game.result||line.game.result.kingCapture===null)&&line.cursor===line.game.ply;
     if(line.game?.code!==v.code){reset();flipped=v.b===peer}
     if(line.game?.skins?.w!==v.skins?.w||line.game?.skins?.b!==v.skins?.b)drawn=-1;
     if(!line.update(v)){reset();return}
     $('watch-view').hidden=false;
     $('watch-names').textContent='♔ '+v.w+'   —   ♚ '+v.b;
+    const capture=v.result?.kingCapture;
+    if(live&&line.cursor===v.ply&&capture){
+      draw(true,false);
+      const finish=()=>{if(line.game===v&&line.cursor===v.ply)draw(true)};
+      if(v.result.finisher&&effects?.play(board,v.result.finisher,view(capture.to),finish))return;
+      finish();
+      animateMove(board,v.pos,capture,(type,side)=>piece(type,side,v.skins?.[side]??'classic'),view);
+      return;
+    }
     draw();
-    if(live&&line.cursor===v.ply&&v.result?.kind==='mate'&&v.result.finisher){
+    if(live&&line.cursor===v.ply&&v.result?.kind==='mate'&&v.result.kingCapture===undefined&&v.result.finisher){
       const victim=v.pos.board.indexOf(v.result.winner==='w'?'k':'K');
       if(victim>=0)effects?.play(board,v.result.finisher,view(victim));
     }
   }
-  return {reset,receive,get finished(){return !!line.game?.result},
+  return {reset,receive,get finished(){return !!line.game?.result&&line.game.result.kingCapture!==null},
     get request(){return {match:line.game?.code,since:line.game?.ply}}};
 }

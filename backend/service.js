@@ -231,7 +231,8 @@ export function service(db, repo, days=30) {
  function applyMove(g,moves,m){
    recordMove(E,g,moves,m);
    g.moves.push(E.notation(g.pos,m,moves));g.last=m;g.pos=E.make(g.pos,m);
-   g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
+    g.keys.push(E.key(g.pos));g.result=E.outcome(g.pos,g.keys);
+    if(g.result?.kind==='mate'&&g.result.winner!==g.bot?.side)g.result.kingCapture=null;
  }
  function advanceOpponent(g){
    if(!g?.bot||g.result||g.pos.turn!==g.bot.side||Date.now()<g.bot.due)return;
@@ -538,7 +539,17 @@ export function service(db, repo, days=30) {
        return {name,guest:visitor,game:g,offer:{code:other.code,host:other.w,variant:other.variant,rulesVersion:other.rulesVersion},searching:false,serverNow:Date.now(),...wallet(name)};
      }
      g=other;g.b=name;save(g);
-     }else if(['move','resign','claim','cancel'].includes(a)){
+      }else if(a==='captureKing'){
+        if(!g||g.code!==d.code||g.moves.length!==d.ply||g.result?.kind!=='mate'||
+          g[g.result.winner]!==name||g.result.kingCapture===undefined)fail('Позиция изменилась',409);
+        const previous=g.result.kingCapture;
+        const capture=E.kingCaptures(g.pos,g.result.winner).find(m=>m.from===d.from&&m.to===d.to);
+        if(!capture||(previous&&capture.from!==previous.from))fail('Недопустимый ход');
+        if(!previous){
+          g.result.kingCapture=capture;
+          repo.saveRoom(g,{activate:false});
+        }
+      }else if(['move','resign','claim','cancel'].includes(a)){
      if(!g||g.code!==d.code||g.result||g.moves.length!==d.ply||![g.w,g.b].includes(name))fail('Позиция изменилась',409);
      if(a==='cancel'){
      if(g.b)fail('Партия уже началась');g.result={kind:'draw',reason:'Отменено'};save(g);g=null;
