@@ -58,13 +58,7 @@ const allergiaAvatar=squareFace({
 },[
   'ABBCBBBA','BBBBBBBB','DBBEBEBD','CBBABFBC','CCGHCGCC','IJKGLKJI','MNOPPONM','QRPPPPRQ'
 ]);
-const thebotaccountAvatar=squareFace({
-  A:'#d4aaa8',B:'#e3beb7',C:'#e8c9c3',D:'#c899a6',W:'#f7f1e7',E:'#e6d9d4',
-  F:'#ccb0aa',G:'#aa97a4',H:'#967583',I:'#eaded2',J:'#f0e2d4',K:'#d9b8ae',S:'#c4b5c5',
-  T:'#c8dce2',U:'#b08b9e'
-},[
-  'ABCAACBA','ADDDWWEA','ABBAABBA','ABCBBCBA','AHBDBHBA','AGHCDGHA','AISJJSIA','ABKKKKBA'
-]);
+const notblxyAvatar='/notblxy.svg';
 
 const steveAvatar=squareFace({
  A:'#24190f',B:'#36271a',C:'#473323',D:'#a8735b',E:'#b98269',F:'#94634e',
@@ -83,7 +77,7 @@ const ratings=[
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
-  {elo:1600,name:'thebotaccount',symbol:'T',avatar:thebotaccountAvatar},
+  {elo:1600,name:'notblxy',symbol:'N',avatar:notblxyAvatar},
   {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
 ];
 const silhouette={
@@ -856,6 +850,13 @@ const englishComments={
  pawn:['Another pawn move.','Your pawn is on @.'],rook:['The rook is in play.','A rook on @ can be dangerous.'],
  king:['Your king is on the move.','Watch that king!'],queenMove:['The queen is active on @.','Here comes the queen.']
 };
+const notblxyComments={
+  hello:['пошли 1 на 1 на спирмейсах'],
+  win:['МЯ ОТПУСТИЛИ\nЯ ПРОШЕЛ','ар-ар-ар-ар!! Ахахах я тебя выиграл всё'],
+  check:['Воу это страшная херня чувак','Чорррт'],
+  lose:[':('],
+  quiet:['ЪАВХАХА','вимбу','Новальный','хехе','флаам','эгчан','парат','ларпарата','мэнпэх']
+};
 function englishBotLine(event){
  const personality=selectedBot.avatar;
  const special=personality===allergiaAvatar?{hello:['Let’s play Minecraft instead.','Well, here we go.'],castle:['Home!'],quiet:['Let’s play Roblox instead.','Praise be to W[:']}:personality===cynAvatar?{hello:['I think I remember how knights move.'],check:['Oops, my king!'],win:['Wait, I won?!']}:personality===akiAvatar?{hello:['Ready?'],quiet:['Hmm…','I see.']}:personality===gracifyAvatar?{hello:['Let’s make this a good game.'],quiet:['There might be a tactic here.']}:null;
@@ -864,20 +865,21 @@ function englishBotLine(event){
 function say(event,m,victim){
  if(selectedBot.beginner)return;
  const ply=history.length;
- const comments=selectedBot.avatar===cynAvatar?cynComments:
-   selectedBot.avatar===gracifyAvatar?gracifyComments:
-   selectedBot.avatar===allergiaAvatar?allergiaComments:
-   selectedBot.avatar===wemmbuAvatar?wemmbuComments:null;
+  const comments=selectedBot.avatar===cynAvatar?cynComments:
+    selectedBot.avatar===gracifyAvatar?gracifyComments:
+    selectedBot.avatar===allergiaAvatar?allergiaComments:
+    selectedBot.avatar===wemmbuAvatar?wemmbuComments:
+    selectedBot.avatar===notblxyAvatar?notblxyComments:null;
  if(!comments&&selectedBot.avatar!==akiAvatar&&!result&&
     (said.has(event)&&ply-said.get(event)<(event==='quiet'?24:7)||event===lastEvent))return;
- let text=comments
-   ? nextLine(comments[event],chatter.at(-1)?.text)
+  let text=comments
+    ? nextLine(comments[event]||(comments===notblxyComments?comments.quiet:undefined),chatter.at(-1)?.text)
    : selectedBot.avatar===akiAvatar
    ? akiLine(chatter.at(-1)?.text)
      : lines[event][selectedBot.elo/400-1];
- if(language==='en'&&selectedBot.avatar!==wemmbuAvatar&&selectedBot.avatar!==akiAvatar)text=englishBotLine(event);
+  if(language==='en'&&selectedBot.avatar!==wemmbuAvatar&&selectedBot.avatar!==akiAvatar&&comments!==notblxyComments)text=englishBotLine(event);
  if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||tr('фигуру')).replace('$',ruPiece[m.promo]||'');
- const label=Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1];
+  const label=ply?Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1]:'';
  chatter=[{label,text}];
  said.set(event,ply);
  lastEvent=event;displayTalk();
@@ -885,7 +887,11 @@ function say(event,m,victim){
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
 function react(before,m,previous){
- if(before.turn!==playerSide||selectedBot.beginner)return;
+  if(selectedBot.beginner)return;
+  if(before.turn!==playerSide){
+    if(selectedBot.avatar===notblxyAvatar&&result)say(result.kind==='draw'?'draw':'win',m);
+    return;
+  }
  if(result)return say(result.kind==='draw'?'draw':'lose',m);
  const piece=before.board[m.from].toLowerCase();
  const victim=m.ep?'p':before.board[m.to]?.toLowerCase();
@@ -906,7 +912,7 @@ function react(before,m,previous){
  else if(selectedBot.avatar===cynAvatar||selectedBot.avatar===gracifyAvatar||selectedBot.avatar===allergiaAvatar||selectedBot.avatar===wemmbuAvatar)
    event=({p:'pawn',r:'rook',k:'king',q:'queenMove'})[piece]||'quiet';
  else if(ply%10===0&&!history.slice(-6).some(x=>x.includes('x')))event='quiet';
- if(!event&&selectedBot.avatar===akiAvatar)event='quiet';
+  if(!event&&(selectedBot.avatar===akiAvatar||selectedBot.avatar===notblxyAvatar))event='quiet';
  if(event)say(event,m,victim);
 }
 
@@ -935,7 +941,8 @@ function archiveBotGame(){
   if(!saved)$('bot-archive-status').textContent=archiveText('Browser storage unavailable. Games will be lost when you close this page.','Хранилище браузера недоступно. Партии пропадут после закрытия страницы.');
 }
 function openArchivedGame(entry,status,fromStats,fromLobby=false){
-  const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:ratings.find(bot=>bot.name===entry.bot);
+  const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:
+    ratings.find(bot=>bot.name===(entry.bot==='thebotaccount'?'notblxy':entry.bot));
   if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
   let pos=entry.variant?variantPosition(entry.variant):engine.initial();
   const frames=[{position:pos,key:engine.key(pos)}];
@@ -1093,8 +1100,10 @@ function startGame(bot,keepColor=false){
   }
   $('bot-label').textContent=bot.name;
   $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
-  $('talk').lang=bot.avatar===wemmbuAvatar?'en':language;$('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
+  $('talk').lang=bot.avatar===notblxyAvatar?'ru':bot.avatar===wemmbuAvatar?'en':language;
+  $('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
+  if(bot.avatar===notblxyAvatar)say('hello');
   $('mute-talk').hidden=!!bot.beginner;
   voices.select(online?null:bot.voice);
   $('bot-rating').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
