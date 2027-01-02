@@ -1,8 +1,7 @@
-.singleplayer[hidden], .game[hidden], [hidden] { display: none !important; }
+[hidden] { display: none !important; }
     .section-heading { margin: 0 0 9px; font-size: clamp(26px,3vw,36px); font-weight: 650;  }
     .section-subtitle { margin: 0; color: #a0adbb; font-size: 15px; }
     .bot-symbol img,.player-avatar img { width:100%;height:100%;object-fit:contain;image-rendering:crisp-edges;image-rendering:pixelated;display:block; }
-    .bot-card.has-portrait .bot-symbol img { transform:none; image-rendering:pixelated; }
     .player-avatar.has-portrait { background:#242b33;overflow:hidden; }
     .side-picker { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-top:24px; color:#b6c1cf; font-size:14px; }
     .game-board-area { min-width:0; }
@@ -39,7 +38,7 @@
     .promotion button { font:30px/1 "Segoe UI Symbol",serif; background:#c9d5e1; border:0; border-radius:3px; padding:5px 9px; color:#253141; cursor:pointer; }
       .coord { font-size:7px; } .coord.rank { top:1px;left:1px; } .coord.file { bottom:1px;right:1px; }
       .square.capture::after { border-width:2px; inset:1px; }
-  .bot-card.has-portrait .bot-symbol, #bot-avatar.has-portrait, .has-portrait img {border-radius:0; flex-shrink:0}
+  #bot-avatar.has-portrait, .has-portrait img {border-radius:0; flex-shrink:0}
 .coach{padding:16px;background:#1d2938;border-bottom:1px solid #303e50;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .coach strong{display:block;color:#a6d6ff;margin-bottom:4px}
 .coach p{margin:0;color:#dbe6f3}

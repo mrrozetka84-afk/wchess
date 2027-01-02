@@ -675,12 +675,14 @@ function showPage(page, push=true){
   window.scrollTo(0,0);
   stopClock();resetPlanner();
   clearPlan();moveSending=false;
-  showcase(page==='home');
+  showcase(page==='home'||page==='singleplayer',page==='singleplayer');
   stopOnline();
   cancelBot();
   game.hidden=true;
-  single.hidden=page!=='singleplayer';
-  if(page==='singleplayer')renderBotArchive();
+  if(page==='singleplayer'){
+    renderBotArchive();
+    if(!single.open)single.showModal();
+  }else single.close();
   $('shop').hidden=page!=='shop';
   panel.hidden=page==='shop'||page==='home'||page==='singleplayer'||page==='sandbox';
   if(page==='shop')checkInbox();
@@ -695,25 +697,50 @@ function showPage(page, push=true){
   });
 }
 navButtons.forEach(button=>button.addEventListener('click',()=>showPage(button.dataset.page)));
+let chosenBot=ratings[0];
+const botButtons=new Map();
+function chooseBot(bot){
+  chosenBot=bot;
+  for(const [item,button] of botButtons)button.setAttribute('aria-pressed',String(item===bot));
+  $('bot-preview-avatar').src=bot.avatar;
+  $('bot-preview-name').textContent=bot.name+' · '+botButtons.get(bot).querySelector('.bot-elo').textContent;
+  const greetings={
+    Aki:'Meow~',
+    steve:language==='ru'?'Я помогу тебе разобраться в ходах.':'I’ll help you understand each move.',
+    CYN:language==='ru'?lines.hello[0]:'I think I remember how knights move.',
+    gracify:language==='ru'?lines.hello[1]:'Let’s make this a good game.',
+    Allergia:language==='ru'?'ALIEN GAMBIT!!!!':'Let’s play Minecraft instead.',
+    notblxy:notblxyComments.hello[0],
+    Wemmbu:'You can have mid. I need height.'
+  };
+  $('bot-preview-line').textContent=greetings[bot.name];
+}
 for(const bot of ratings){
   const button=document.createElement('button');
   button.type='button';button.className='bot-card';
-  button.classList.toggle('long-name',bot.name.length>9);
-  if(bot.avatar)button.classList.add('has-portrait');
-  button.innerHTML='<span class="bot-symbol" aria-hidden="true">'+(bot.avatar?'<img src="'+bot.avatar+'" alt="">':bot.symbol)+'</span><span class="bot-name">'+bot.name+'</span><span class="bot-elo">'+bot.elo+' <small>ELO</small></span><span class="bot-play">'+tr('Играть')+'</span>';
-  button.setAttribute('aria-label',tr('Играть против ')+bot.name+' ('+bot.elo+' ELO)');
-  button.addEventListener('click',()=>startGame(bot));
-  if(bot.beginner){
-    const label=language==='ru'?'Для новичков':'For beginners';
-    button.querySelector('.bot-elo').textContent=label;
-    button.setAttribute('aria-label','Steve · '+label);
-  }
-  bot.thumbnail=button.querySelector('img');
+  button.innerHTML='<span class="bot-symbol"><img alt=""></span><span class="bot-name"></span><span class="bot-elo"></span>';
+  button.querySelector('img').src=bot.avatar;
+  button.querySelector('.bot-name').textContent=bot.name;
+  button.querySelector('.bot-elo').textContent=bot.beginner?(language==='ru'?'Для новичков':'For beginners'):bot.elo+' ELO';
+  button.onclick=()=>chooseBot(bot);
+  botButtons.set(bot,button);
   $('bot-grid').append(button);
 }
-document.querySelectorAll('[data-side]').forEach(button=>button.addEventListener('click',()=>{
+$('bot-start').onclick=()=>startGame(chosenBot);
+function closeBotPicker(){
+  if(location.protocol!=='file:')window.history.replaceState(null,'',pages.home);
+  showPage('home',false);
+}
+$('bot-close').onclick=closeBotPicker;
+single.oncancel=event=>{event.preventDefault();closeBotPicker()};
+single.onclick=event=>{
+  if(event.target!==single)return;
+  const box=single.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeBotPicker();
+};
+document.querySelectorAll('.side-choice').forEach(button=>button.addEventListener('click',()=>{
   sideChoice=button.dataset.side;
-  document.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  document.querySelectorAll('.side-choice').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
 }));
 // Columns follow the five difficulty levels, from CYN to steve.
 const lines={
@@ -1087,7 +1114,7 @@ function startGame(bot,keepColor=false){
   cancelBot();$('board-fx').replaceChildren();selectedBot=bot;report=null;lesson=null;
   if(!keepColor)playerSide=sideChoice==='random'?(Math.random()<.5?'w':'b'):sideChoice;
   position=engine.initial();legalMoves=engine.legal(position);selected=-1;lastMove=null;history=[];keys=[engine.key(position)];result=null;pendingPromotion=null;
-  panel.hidden=true;single.hidden=true;game.hidden=false;
+  panel.hidden=true;single.close();showcase(false);game.hidden=false;
   const botAvatar=$('bot-avatar');
   paintAvatar(botAvatar,online?(bot.avatarId??0):0,bot.symbol);
   if(!online)botAvatar.textContent=bot.symbol;
@@ -1119,12 +1146,14 @@ function startGame(bot,keepColor=false){
 function rookSquare(m){return m.from+(m.castle==='k'?3:-4)}
 function viewIndex(i){return playerSide==='w'?i:63-i}
 const gameSound=(()=>{
-  const button=$('sound-toggle'),key='wchess.sound';
+  const button=$('sound-toggle'),pickerSound=$('bot-sound'),key='wchess.sound';
   let enabled=true,ctx,master,noise;
   try{enabled=localStorage.getItem(key)!=='off'}catch{}
   function update(){
     button.setAttribute('aria-pressed',String(enabled));
     button.title=enabled?tr('Выключить звук'):tr('Включить звук');
+    pickerSound.setAttribute('aria-pressed',String(enabled));
+    pickerSound.title=button.title;
   }
   function unlock(){
     if(!enabled||ctx?.state==='running')return;
@@ -1145,7 +1174,7 @@ const gameSound=(()=>{
   }
   // Unlock from a user gesture, including before an asynchronous online match.
   for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,unlock,true);
-  button.onclick=()=>{
+  pickerSound.onclick=button.onclick=()=>{
     enabled=!enabled;
     update();
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
@@ -2346,12 +2375,17 @@ const showcase=(()=>{
  $('screen-next').onclick=next;
  play.onclick=()=>{paused=!paused;if(!paused&&ply===frames.length-1)draw(0);else schedule()};
  document.addEventListener('visibilitychange',schedule);
- return visible=>{box.hidden=!visible;if(visible&&index<0)next();else schedule()};
+  return (visible,behindPicker=false)=>{
+    box.hidden=!visible;
+    if(visible&&index<0)next();else schedule();
+    if(behindPicker)clearTimeout(timer);
+  };
 })();
 function restorePage(){
  const path=location.pathname?.replace(/\/$/,'') || '/';
  showPage(Object.keys(pages).find(key=>pages[key]===path)||'home',false);
 }
 window.addEventListener('popstate',restorePage);
+chooseBot(chosenBot);
 restorePage();
 checkInbox();setInterval(checkInbox,12000);

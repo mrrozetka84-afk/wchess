@@ -1,6 +1,6 @@
 /* Layout and navigation */
-.bot-archive{margin:24px 0;padding:16px;border:1px solid var(--rule);border-radius:3px;background:var(--panel)}
-.bot-archive h2{font-size:20px}
+.bot-archive{margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
+.bot-archive summary{cursor:pointer;font-size:14px;color:var(--muted)}
 .bot-archive h3{font-size:15px;margin:16px 0 7px}
 .bot-archive p,.bot-archive>div{color:var(--muted);font-size:13px}
 .bot-archive-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
@@ -117,16 +117,46 @@ svg:not(#plan-layer):not(#watch-plan-layer):not(#coach-layer):where(:not(.grade-
 #round-clock span{pointer-events:none}
 
 /* Modes, profile, shop */
-#singleplayer{max-width:970px}
-.side-picker{margin:28px 0 18px;gap:6px}
-.side-picker > span{margin-right:8px}
-.bot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
-.bot-card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 14px;align-items:center;text-align:left;background:var(--panel);padding:16px;border:1px solid var(--rule);border-radius:3px}
-.bot-card:hover{border-color:var(--accent);background:#29261a}
-.bot-symbol{display:grid;place-items:center;grid-row:1/3;font-size:36px;background:var(--raised);width:100%;aspect-ratio:1;border-radius:3px;overflow:hidden}
-.bot-name{align-self:end;font-size:17px;font-weight:650;overflow-wrap:anywhere}
-.bot-elo{align-self:start;font-size:14px;color:var(--muted)}
-.bot-play{grid-column:3;grid-row:1/3;color:var(--accent);font-size:13px;font-weight:600}
+#singleplayer{
+  width:min(450px,calc(100vw - 20px));max-height:calc(100dvh - 20px);
+  margin:auto;padding:0;color:var(--ink);background:var(--panel);
+  border:1px solid var(--rule);border-radius:3px;
+}
+#singleplayer[open]{display:flex;flex-direction:column}
+#singleplayer::backdrop{background:#000b}
+.bot-picker-header{display:flex;align-items:center;justify-content:space-between;background:var(--raised);padding:8px}
+.bot-picker-header h1{font-size:clamp(16px,4.5vw,21px);text-align:center}
+.bot-picker-header button{width:38px;height:38px;display:grid;place-items:center;color:var(--muted)}
+#bot-close{font-size:26px}
+#bot-sound[aria-pressed=true]{color:var(--accent)}
+#bot-sound[aria-pressed=true] .muted,#bot-sound[aria-pressed=false] .waves{display:none}
+.bot-picker-scroll{overflow-y:auto;min-height:0;padding:16px;scrollbar-width:thin}
+.bot-preview{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.bot-preview img{width:24%;max-width:96px;image-rendering:pixelated}
+.bot-preview div{flex:1;background:var(--raised);padding:12px;border-radius:3px;font-size:14px}
+.bot-preview strong{color:var(--accent)}
+.bot-preview p{margin-top:4px}
+.bot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+.bot-card{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px}
+.bot-symbol{width:100%;aspect-ratio:1;border:2px solid var(--rule);border-radius:3px;overflow:hidden}
+.bot-card:hover .bot-symbol,.bot-card[aria-pressed=true] .bot-symbol{border-color:var(--accent)}
+.bot-card[aria-pressed=true]{color:var(--accent)}
+.bot-name{font-weight:600;overflow-wrap:anywhere}
+.bot-elo{font-size:12px;color:var(--muted)}
+.side-picker{margin:0;padding:10px 16px;gap:6px;border-top:1px solid var(--rule)}
+.side-choice{flex:1;padding-inline:4px}
+#bot-start{margin:0 16px 16px;min-height:50px;font-size:18px}
+@media(max-width:380px){
+  .bot-picker-scroll{padding:10px}
+  .bot-grid{gap:10px 5px}
+  .bot-card{font-size:12px}
+  .bot-elo{font-size:11px}
+}
+@media(max-height:480px){
+  .bot-picker-header{padding:2px 8px}
+  .side-picker{padding-block:5px}
+  #bot-start{min-height:38px;margin-bottom:6px}
+}
 .editor-tools{padding:18px}
 .palette button,.palette button:hover{background:#8198b7}
 .editor-tools [aria-pressed=true]{outline-color:var(--accent);background:#79631c}
@@ -209,10 +239,8 @@ input,#social input{display:block;width:100%;font-size:16px;background:var(--bg)
   .editor-tools{padding:12px}
   #sandbox h1{font-size:22px;margin:5px 0 12px}
   .section-heading,.page h1{font-size:25px}
-  .content>#lobby,.content>.page,.content>#shop,.content>#singleplayer{padding-inline:8px}
-  .side-picker > span{display:none}
+  .content>#lobby,.content>.page,.content>#shop{padding-inline:8px}
   .side-choice{flex:auto;font-size:13px;padding-inline:5px}
-  .bot-card{padding:12px;grid-template-columns:54px minmax(0,1fr) auto}
   .game-top button,#eval-switch{padding:6px clamp(6px,2vw,12px);font-size:clamp(11px,3.1vw,14px)}
   #eval-switch::before{display:none}
   #watch-board{width:min(100%,calc(100dvh - 280px))}

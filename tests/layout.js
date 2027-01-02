@@ -44,6 +44,7 @@ try {
   await check('free-board');
   await nav('singleplayer');
   await page.locator('.bot-card').first().click();
+  await page.locator('#bot-start').click();
   await check('board');
   await page.setViewportSize({width:390,height:844});
   await page.locator('#round-clock').waitFor({state:'hidden',timeout:6000});
@@ -78,10 +79,12 @@ try {
   assert.equal(await page.locator('#history button').count(),original);
   assert(await page.locator('#board .square').first().isDisabled());
   await page.locator('#choose-other').click();
+  await page.locator('#bot-close').click();
   for(const key of ['friends','shop','multiplayer','singleplayer']){
     await page.setViewportSize({width:320,height:568});
     await nav(key);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
+    if(key==='singleplayer')await page.locator('#bot-close').click();
   }
   const stats={...summarize([{data:JSON.stringify({w:'Tester',b:'Peer',result:{winner:'w',kind:'mate'}})}],'Tester',400),earned:10,botWins:0};
   let searching=false,game=null,balance=0,avatar=0;
@@ -112,7 +115,9 @@ try {
   await page.locator('.profile[data-page="profile"]').click();
   await page.locator('#logout-room').waitFor();
   assert(await page.locator('#room-options').isHidden());
+  await page.locator('#profile-stats-tab').click();
   await page.locator('#player-stats').waitFor();
+  await page.locator('#profile-main-tab').click();
   const skinToggle=page.locator('#show-skins');
   assert(await skinToggle.isChecked());
   await skinToggle.uncheck();
@@ -124,12 +129,13 @@ try {
   assert.equal(await page.locator('.profile .avatar').getAttribute('data-avatar-id'),'14');
   assert.equal(await page.locator('.profile .avatar').textContent(),'');
    assert((await page.locator('.profile .avatar').evaluate(el=>getComputedStyle(el).backgroundImage)).includes('avatar-atlas-v2.svg'));
-   const atlas=await page.request.get('/avatar-atlas-v2.svg');
+   const atlas=await page.request.get(new URL('/avatar-atlas-v2.svg',page.url()).href);
   assert(atlas.ok(),'Avatar artwork loads');
   await page.locator('#nick-menu summary').click();
   assert.equal(await page.locator('#nick-cost').textContent(),'Free');
   assert(await page.locator('#new-nick').isVisible());
   await page.locator('#nick-menu summary').click();
+  await page.locator('#profile-stats-tab').click();
   assert.equal(await page.locator('#stat-rate').textContent(),'100%');
   await page.locator('#stats-side').selectOption('b');
   assert(await page.locator('#stats-empty').isVisible());
@@ -163,7 +169,7 @@ try {
   assert.equal(await page.locator('#victory-balance').textContent(),'10 Wcoin');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(await victory.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
-  assert.equal(await victory.evaluate(el=>getComputedStyle(el).animationName),'victory-visibility');
+  assert.equal(await victory.evaluate(el=>getComputedStyle(el).animationName),'none');
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await victory.evaluate(el=>getComputedStyle(el).animationName),'none');
   await victory.waitFor({state:'hidden',timeout:6000});

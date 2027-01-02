@@ -23,22 +23,32 @@
           </aside>
         </div>
       </section>
-      <section class="singleplayer" id="singleplayer" hidden>
-        <h1 class="section-heading"><span data-ru="Игра с ботом">Play a bot</span></h1>
-        <p class="section-subtitle"><span data-ru="Выбери соперника и цвет фигур.">Choose your opponent and piece color.</span></p>
-        <div class="side-picker" aria-label="Choose your color" data-ru-aria-label="Выбери цвет">
-          <span><span data-ru="Играть за">Play as</span></span>
+      <dialog id="singleplayer" aria-labelledby="bot-picker-title">
+        <header class="bot-picker-header">
+          <button id="bot-sound" type="button" aria-label="Game sounds" data-ru-aria-label="Звуки игры">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="muted" d="m16 9 6 6m0-6-6 6"/></svg>
+          </button>
+          <h1 id="bot-picker-title" data-ru="Выбери соперника">Choose your opponent</h1>
+          <button id="bot-close" type="button" aria-label="Close" data-ru-aria-label="Закрыть">×</button>
+        </header>
+        <div class="bot-picker-scroll">
+          <div class="bot-preview" aria-live="polite">
+            <img id="bot-preview-avatar" alt="" />
+            <div><strong id="bot-preview-name"></strong><p id="bot-preview-line"></p></div>
+          </div>
+          <div class="bot-grid" id="bot-grid"></div>
+          <details class="bot-archive">
+            <summary data-ru="Мои партии с ботами">My bot games</summary>
+            <p data-ru="Последние три завершённые партии и одна закреплённая хранятся в этом браузере.">Your last three completed games and one pinned game are stored in this browser.</p>
+            <h3 data-ru="Закреплённая партия">Pinned game</h3><div id="bot-pinned"></div>
+            <h3 data-ru="Последние партии">Recent games</h3><div id="bot-recent"></div>
+            <p id="bot-archive-status" role="status"></p>
+          </details>
+        </div>
+        <div class="side-picker" role="group" aria-label="Choose your color" data-ru-aria-label="Выбери цвет">
           <button class="side-choice" data-side="w" aria-pressed="true"><span data-ru="Белых">White</span></button>
           <button class="side-choice" data-side="b" aria-pressed="false"><span data-ru="Чёрных">Black</span></button>
           <button class="side-choice" data-side="random" aria-pressed="false"><span data-ru="Случайно">Random</span></button>
         </div>
-        <div class="bot-grid" id="bot-grid"></div>
-        <section class="bot-archive" aria-labelledby="bot-archive-title">
-          <h2 id="bot-archive-title" data-ru="Мои партии с ботами">My bot games</h2>
-          <p data-ru="Последние три завершённые партии и одна закреплённая хранятся в этом браузере.">Your last three completed games and one pinned game are stored in this browser.</p>
-          <h3 data-ru="Закреплённая партия">Pinned game</h3><div id="bot-pinned"></div>
-          <h3 data-ru="Последние партии">Recent games</h3><div id="bot-recent"></div>
-          <p id="bot-archive-status" role="status"></p>
-        </section>
-        
-      </section>
+        <button class="action primary" id="bot-start" type="button" data-ru="Играть">Play</button>
+      </dialog>
