@@ -76,6 +76,8 @@ svg:not(#plan-layer):not(#watch-plan-layer):not(#coach-layer):where(:not(.grade-
 .square.dark{background:var(--dark);color:#101d2f}
 .square.light.last,#watch-board .light.last{background:#a7bec1}
 .square.dark.last,#watch-board .dark.last{background:#688e9b}
+.square.king-capture-attacker{outline:2px solid var(--accent);outline-offset:-3px}
+.square.king-capture-attacker:focus-visible{outline-width:3px}
 .square.selected{background:#d0bb75;box-shadow:inset 0 0 0 2px #ffe2a1}
 .square.legal::after{background:#1b344c66}
 .square{touch-action:manipulation}

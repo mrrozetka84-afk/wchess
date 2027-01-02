@@ -1,0 +1,74 @@
+.game-panel-body{display:contents}
+
+/* Sidebar and match workspace for wide screens. The compact layout lives in site.css. */
+@media (min-width:1100px) and (min-height:601px){
+  :root{
+    --rail:clamp(196px,14.6vw,273px);
+    --pad:clamp(16px,1.3vw,26px);
+    --head:0px;
+    --gap:clamp(18px,1.55vw,30px);
+  }
+
+  body{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100dvh}
+  .sidebar{
+    position:sticky;top:0;align-self:start;display:flex;flex-direction:column;
+    align-items:stretch;justify-content:flex-start;gap:0;height:100dvh;
+    padding:0;border-bottom:0;border-right:1px solid var(--rule);overflow:auto;
+  }
+  .brand{
+    flex:none;justify-content:center;min-height:clamp(88px,13vh,126px);
+    gap:clamp(10px,1vw,16px);font-size:clamp(23px,1.75vw,33px);
+    background:var(--raised);border-bottom:1px solid var(--rule);
+  }
+  .brand img{width:clamp(38px,3vw,54px);height:auto}
+  .navigation{flex-direction:column;align-items:stretch;height:auto;gap:5px;padding:24px 12px}
+  .nav-button{
+    height:auto;min-height:clamp(48px,6.65vh,64px);padding:10px 14px;
+    gap:clamp(9px,1vw,16px);text-align:left;border-radius:8px;font-size:clamp(14px,1vw,17px);
+  }
+  .nav-button svg{color:var(--muted)}
+  .nav-button:hover,.nav-button[aria-current]{background:var(--raised)}
+  .nav-button[aria-current] svg{color:inherit}
+  .nav-button[aria-current]::after{inset:8px auto 8px 0;width:3px;height:auto;border-radius:3px}
+  #inbox-count{position:static;margin-left:auto}
+  .account-controls{
+    margin-top:auto;padding:14px 12px;justify-content:space-between;
+    flex-direction:row-reverse;border-top:1px solid var(--rule);
+  }
+  .account-controls .profile{flex:1;text-align:left}
+  .account-controls .avatar{width:42px;height:42px}
+  .account-controls .profile-label{display:grid;min-width:0}
+
+  .content{min-width:0}
+  .content #showcase,.content #sandbox{
+    --edge:min(704px,calc(100dvh - 116px),calc(100vw - var(--rail) - 2*var(--pad) - var(--side) - var(--gap)));
+  }
+  .content #game{
+    --side:clamp(300px,30.75vw,575px);
+    --edge:min(760px,calc(100dvh - 218px),calc(100vw - var(--rail) - 2*var(--pad) - var(--side) - var(--gap)));
+    max-width:1680px;padding-top:clamp(12px,2.7vh,26px);
+  }
+  .game-top{justify-content:flex-start;min-height:clamp(46px,6vh,60px);margin-bottom:12px;gap:12px}
+  .game-top h1{margin:0;font-size:clamp(22px,2vw,36px);line-height:1.15}
+  .game-layout{grid-template-columns:minmax(0,var(--edge)) var(--side);justify-content:center}
+  #game .board{outline:1px solid var(--rule)}
+  #game .player-avatar,#game #player-avatar{width:42px;height:42px}
+
+  .game-panel{
+    display:flex;flex-direction:column;height:calc(var(--edge) + 108px);
+    overflow:hidden;border:1px solid var(--rule);border-radius:12px;
+  }
+  .game-panel > .game-panel-body{display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin}
+  .game-panel-body > *{flex:none}
+  .game-panel .outcome{min-height:54px;padding-inline:15px}
+  .game-panel .outcome #verdict{flex:1;text-align:center}
+  .game-panel .talk-box{
+    grid-template-columns:clamp(38px,3.2vw,60px) minmax(0,1fr);
+    align-items:center;margin:12px 12px 0;padding:10px 12px;
+    background:var(--raised);border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:9px;
+  }
+  .game-panel .game-status{margin:0}
+  .game-panel #history{flex:1 1 0;min-height:80px;max-height:none;overscroll-behavior:contain}
+  .game-panel .game-actions{flex:none}
+  .game-panel .game-actions .action{justify-content:center;min-width:0}
+}

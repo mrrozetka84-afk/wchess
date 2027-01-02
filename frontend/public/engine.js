@@ -38,9 +38,9 @@ export function ChessEngine() {
     return false;
   }
   function check(s, side=s.turn){return attacked(s.board,s.board.indexOf(side==='w'?'K':'k'),opposite(side),s.mods);}
-  function pseudo(s) {
+  function pseudo(s, kingTarget=-1) {
     const b=s.board,side=s.turn, enemy=opposite(side), moves=[];
-    const add=(from,to,extra={})=>{if(!b[to]||color(b[to])===enemy&&b[to].toLowerCase()!=='k')moves.push({from,to,...extra});};
+    const add=(from,to,extra={})=>{if(!b[to]||color(b[to])===enemy&&(b[to].toLowerCase()!=='k'||to===kingTarget))moves.push({from,to,...extra});};
     for(let i=0;i<64;i++){
       const p=b[i];if(!p||color(p)!==side)continue;
       const t=p.toLowerCase(),r=i>>3,c=i%8;
@@ -92,6 +92,14 @@ export function ChessEngine() {
     return {board:b,turn:opposite(side),rights,ep:m.double?(m.from+m.to)/2:-1,half:p.toLowerCase()==='p'||captured||m.ep?0:s.half+1,full:s.full+(side==='b'?1:0),...(s.mods?{mods:s.mods}:{})};
   }
   function legal(s){return pseudo(s).filter(m=>!check(make(s,m),s.turn));}
+  // Only for the animation after checkmate. A king capture is never a legal move.
+  function kingCaptures(s, winner){
+    if(winner!==opposite(s.turn))return [];
+    const target=s.board.indexOf(s.turn==='w'?'K':'k');
+    if(target<0)return [];
+    const attacker={...s,turn:winner,ep:-1,rights:''};
+    return pseudo(attacker,target).filter(m=>m.to===target&&(!m.promo||m.promo==='q'));
+  }
   function key(s){const ep=s.ep!==-1&&legal(s).some(m=>m.ep)?s.ep:-1;return s.board.map(p=>p||'.').join('')+' '+s.turn+' '+s.rights+' '+ep;}
   function insufficient(s){
     const others=s.board.map((p,i)=>({p,i})).filter(x=>x.p&&x.p.toLowerCase()!=='k');
@@ -200,5 +208,5 @@ export function ChessEngine() {
     }
     return best;
   }
-  return {initial,legal,make,check,choose,key,outcome,claimable,notation,square,color,opposite,evaluate,values,insufficient};
+  return {initial,legal,kingCaptures,make,check,choose,key,outcome,claimable,notation,square,color,opposite,evaluate,values,insufficient};
 }
