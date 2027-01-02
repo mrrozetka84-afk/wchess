@@ -140,6 +140,7 @@ svg:not(#plan-layer):not(#watch-plan-layer):not(#coach-layer):where(:not(.grade-
 .bot-picker-scroll{overflow-y:auto;min-height:0;padding:16px;scrollbar-width:thin}
 .bot-preview{display:flex;align-items:center;gap:12px;margin-bottom:18px}
 .bot-preview img{width:24%;max-width:96px;image-rendering:pixelated}
+#singleplayer img[src="/aki.jpg"],#game img[src="/aki.jpg"]{image-rendering:auto}
 .bot-preview div{flex:1;background:var(--raised);padding:12px;border-radius:3px;font-size:14px}
 .bot-preview strong{color:var(--accent)}
 .bot-preview p{margin-top:4px}

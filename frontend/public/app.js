@@ -64,10 +64,7 @@ const steveAvatar=squareFace({
  A:'#24190f',B:'#36271a',C:'#473323',D:'#a8735b',E:'#b98269',F:'#94634e',
  G:'#e6e1de',H:'#554284',I:'#603828',J:'#713e31',K:'#442619',L:'#8d593f'
 },['ABBBCCBA','AABBBBBA','AFDEEDFA','FDEEDDDD','DGHDFHGD','FDDIIDDF','LLKJJKLL','LFKKKKFL']);
-const akiAvatar=squareFace({
- A:'#eb884e',B:'#ff9951',C:'#ffa66f',D:'#ffb5a4',E:'#ffac5c',F:'#ffa361',
- G:'#e9da61',H:'#ffffff',I:'#100e0e',J:'#211419',K:'#c87868',L:'#f7e7cd',M:'#f7f7f7'
-},['AABCCCAA','ADEEEEDA','BBFFFFFC','GGGBBGGG','GHICCHIG','GJJCCJJG','GGGKKGGG','CCLMMLCC']);
+const akiAvatar='/aki.jpg';
 const wemmbuAvatar=squareFace({
  A:'#3e0349',B:'#c3ab10',C:'#9100cc',D:'#df00f8',E:'#200326'
 },['ABCBBCBA','BBBDDBBB','CCCCCCCC','CCCCCCCC','ECCCCCCE','CCECCECC','CCEEEECC','CCCCCCCC']);
