@@ -9,6 +9,7 @@ import { storagePlan, prepareStorage } from './storage.js';
 import { repository } from './repository.js';
 import { service } from './service.js';
 import { routes, pages } from '../frontend/public/routes.js';
+import { gothamLines } from '../frontend/public/gotham.js';
 import { deployment } from './deployment.js';
 
 const dist = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
@@ -79,9 +80,13 @@ export function createApp(db, directory=dist, remote=null) {
     const ip = config.render ? (request.headers.get('x-forwarded-for') || peer).split(',').at(-1).trim() : publicOrigin && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(peer)
       ? request.headers.get('x-real-ip') || peer : peer;
     try {
-      if(action==='steveVoice'){
+      if(action==='steveVoice'||action==='gothamVoice'){
         if(!fishKey){set.status=503;return {error:'Озвучка Fish Audio не настроена'}}
         const {text,language}=body;
+        const gotham=action==='gothamVoice';
+        if(gotham&&(language!=='en'||!Object.values(gothamLines).some(lines=>lines.includes(text)))){
+          set.status=400;return {error:'Неверная реплика Gotham'};
+        }
         if(typeof text!=='string'||!text.trim()||text.length>640||/[<>\[\]]/.test(text)||!['ru','en'].includes(language)){
           set.status=400;return {error:'Неверный текст озвучки'};
         }
@@ -94,7 +99,7 @@ export function createApp(db, directory=dist, remote=null) {
         speechBudget.set(name,used+text.length);speechCharacters+=text.length;
         const audio=await fetch('https://api.fish.audio/v1/tts',{
           method:'POST',headers:{Authorization:'Bearer '+fishKey,'Content-Type':'application/json',model:'s3-pro-free'},
-          body:JSON.stringify({text,language,reference_id:'cc85e8d0611e4b3eb4efcc8b372c310d',format:'mp3'}),
+          body:JSON.stringify({text,language,reference_id:gotham?'db2a50e04c7842bbb211e4ef6bff2471':'cc85e8d0611e4b3eb4efcc8b372c310d',format:'mp3'}),
           signal:AbortSignal.timeout(9000)
         }).catch(()=>null);
         if(!audio?.ok){set.status=503;return {error:'Озвучка Fish Audio временно недоступна'}}

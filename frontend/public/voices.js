@@ -24,7 +24,8 @@ function spokenText(text,language){
 export function createVoices(button,bus,language,request=fetch){
   const key='wchess.voices',cache=new Map();
   const speech=globalThis.speechSynthesis;
-  let utterance=null,comment='',speechRequest=null,fishRetryAt=0;
+  let utterance=null,comment='',speechRequest=null;
+  const fishRetryAt={steve:0,gotham:0};
   function maleVoice(){
     const names=language==='ru'?/pavel|dmitry|dmitri|yuri|yuriy|николай|павел|дмитрий|юрий/i:/david|mark|george|daniel|alex|aaron|fred|james|ryan|guy|arthur|tom|matthew/i;
     const options=speech?.getVoices().filter(v=>v.lang.toLowerCase().startsWith(language)&&
@@ -78,32 +79,21 @@ export function createVoices(button,bus,language,request=fetch){
     node.start(ctx.currentTime+(ending ? .42 : event==='hello' ? 0 : .15));
   }
   async function speak(text){
-    if(selected==='gotham'){
-      stop();comment=text;
-      if(!enabled||!text||!bus()||!speech||!globalThis.SpeechSynthesisUtterance)return;
-      const emphatic=/[A-Z]{4}/.test(text);
-      const line=new SpeechSynthesisUtterance(text.replace(/RO+K/g,'ROOK').replace(/QUE+N/g,'QUEEN').replace(/NO+/g,'NO'));
-      line.lang='en-US';
-      line.rate=emphatic ? .86 : 1.1;
-      line.pitch=emphatic?1.35:1;
-      line.onend=line.onerror=()=>{if(utterance===line)utterance=null};
-      utterance=line;speech.speak(line);
-      return;
-    }
-    if(selected!=='steve')return;
+    const gotham=selected==='gotham';
+    if(!gotham&&selected!=='steve')return;
     stop();comment=text;
     const audio=enabled&&text&&bus();
     if(!audio)return;
-    const id=version,lineText=spokenText(text,language);
-    if(Date.now()>=fishRetryAt){
+    const id=version,lineText=gotham?text:spokenText(text,language);
+    if(Date.now()>=fishRetryAt[selected]){
       const controller=new AbortController();speechRequest=controller;
       try{
-        const response=await request(endpoint('steveVoice'),{
+        const response=await request(endpoint(gotham?'gothamVoice':'steveVoice'),{
           method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({text:lineText,language}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10500)])
+          body:JSON.stringify({text:lineText,language:gotham?'en':language}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10500)])
         });
         if(!response.ok){
-          if(id===version)fishRetryAt=Date.now()+30000;
+          if(id===version)fishRetryAt[selected]=Date.now()+30000;
           throw Error('Fish Audio unavailable');
         }
         const buffer=await audio.ctx.decodeAudioData(await response.arrayBuffer());
@@ -114,11 +104,16 @@ export function createVoices(button,bus,language,request=fetch){
         source=node;node.start();return;
       }catch{}finally{if(speechRequest===controller)speechRequest=null}
     }
-    if(id!==version||!globalThis.SpeechSynthesisUtterance)return;
-    const voice=maleVoice();
-    if(!voice)return;
-    const line=new SpeechSynthesisUtterance(lineText);
-    line.voice=voice;line.lang=voice.lang;line.rate=.98;
+    if(id!==version||!speech||!globalThis.SpeechSynthesisUtterance)return;
+    const voice=gotham?null:maleVoice();
+    if(!gotham&&!voice)return;
+    const line=new SpeechSynthesisUtterance(gotham?text.replace(/RO+K/g,'ROOK').replace(/QUE+N/g,'QUEEN').replace(/NO+/g,'NO'):lineText);
+    if(gotham){
+      const emphatic=/[A-Z]{4}/.test(text);
+      line.lang='en-US';line.rate=emphatic ? .86 : 1.1;line.pitch=emphatic?1.35:1;
+    }else{
+      line.voice=voice;line.lang=voice.lang;line.rate=.98;
+    }
     line.onend=line.onerror=()=>{if(utterance===line)utterance=null};
     utterance=line;speech.speak(line);
   }
