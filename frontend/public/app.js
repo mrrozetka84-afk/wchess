@@ -46,6 +46,7 @@ const ratings=[
   {elo:400,name:'CYN',symbol:'C',avatar:cynAvatar},
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
+  {elo:1600,name:'notblxy',symbol:'N',avatar:notblxyAvatar},
   {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
 ];
 const silhouette={
@@ -679,6 +680,7 @@ function chooseBot(bot){
     CYN:language==='ru'?lines.hello[0]:'I think I remember how knights move.',
     gracify:language==='ru'?lines.hello[1]:'Let’s make this a good game.',
     Allergia:language==='ru'?'ALIEN GAMBIT!!!!':'Let’s play Minecraft instead.',
+    notblxy:notblxyComments.hello[0],
     Wemmbu:'You can have mid. I need height.'
   };
   $('bot-preview-line').textContent=greetings[bot.name];
@@ -954,8 +956,7 @@ function archiveBotGame(){
 }
 function openArchivedGame(entry,status,fromStats,fromLobby=false){
   const bot=entry.owner?{name:entry.opponent,symbol:entry.opponent[0].toUpperCase(),elo:400}:
-    ['thebotaccount','notblxy'].includes(entry.bot)?{name:'notblxy',symbol:'N',elo:1600,avatar:notblxyAvatar}:
-    ratings.find(bot=>bot.name===entry.bot);
+    ratings.find(bot=>bot.name===(entry.bot==='thebotaccount'?'notblxy':entry.bot));
   if(!bot||!['w','b'].includes(entry.side)||!Array.isArray(entry.moves)||!entry.result)return;
   let pos=entry.variant?variantPosition(entry.variant):engine.initial();
   const frames=[{position:pos,key:engine.key(pos)}];
