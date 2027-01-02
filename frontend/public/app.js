@@ -683,6 +683,7 @@ function showPage(page, push=true){
     renderBotArchive();
     if(!single.open)single.showModal();
   }else single.close();
+  setBotArchive(false);
   $('shop').hidden=page!=='shop';
   panel.hidden=page==='shop'||page==='home'||page==='singleplayer'||page==='sandbox';
   if(page==='shop')checkInbox();
@@ -727,11 +728,29 @@ for(const bot of ratings){
   $('bot-grid').append(button);
 }
 $('bot-start').onclick=()=>startGame(chosenBot);
+function setBotArchive(open){
+  $('bot-archive').hidden=!open;
+  $('bot-archive-toggle').setAttribute('aria-expanded',String(open));
+}
+$('bot-archive-toggle').onclick=()=>{
+  const open=$('bot-archive').hidden;
+  setBotArchive(open);
+  if(open)$('bot-archive-close').focus();
+};
+$('bot-archive-close').onclick=()=>{
+  setBotArchive(false);
+  $('bot-archive-toggle').focus();
+};
 function closeBotPicker(){
   if(location.protocol!=='file:')window.history.replaceState(null,'',pages.home);
   showPage('home',false);
 }
 $('bot-close').onclick=closeBotPicker;
+single.onkeydown=event=>{
+  if(event.key!=='Escape'||$('bot-archive').hidden)return;
+  event.preventDefault();
+  $('bot-archive-close').click();
+};
 single.oncancel=event=>{event.preventDefault();closeBotPicker()};
 single.onclick=event=>{
   if(event.target!==single)return;

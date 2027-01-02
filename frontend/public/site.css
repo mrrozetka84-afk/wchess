@@ -1,6 +1,13 @@
 /* Layout and navigation */
-.bot-archive{margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
-.bot-archive summary{cursor:pointer;font-size:14px;color:var(--muted)}
+#bot-archive-toggle{display:block;width:100%;text-align:left;margin-top:16px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;color:var(--muted)}
+#bot-archive-toggle:hover,#bot-archive-toggle[aria-expanded=true]{color:var(--accent)}
+.bot-archive{position:absolute;inset:0 auto 0 0;width:min(320px,92%);overflow:auto;background:var(--panel);border:1px solid var(--rule);padding:0 14px 14px;z-index:1}
+.bot-archive header{position:sticky;top:0;margin:0 -14px 12px;padding-left:14px}
+#bot-archive-close{font-size:26px}
+@media(min-width:800px){
+  #singleplayer:has(.bot-archive:not([hidden])){overflow:visible;left:328px;right:0}
+  .bot-archive{left:auto;right:calc(100% + 8px)}
+}
 .bot-archive h3{font-size:15px;margin:16px 0 7px}
 .bot-archive p,.bot-archive>div{color:var(--muted);font-size:13px}
 .bot-archive-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
