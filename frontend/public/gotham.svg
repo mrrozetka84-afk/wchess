@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <pattern id="board" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
+      <path fill="#202020" d="M0 0h20v20H0zm20 20h20v20H20z"/>
+    </pattern>
+    <radialGradient id="iris">
+      <stop offset=".4" stop-color="#282828"/><stop offset=".78" stop-color="#ddd"/><stop offset="1" stop-color="#151515"/>
+    </radialGradient>
+    <path id="ray" d="M64 45l-2-17 5 4z" fill="#111" opacity=".55"/>
+    <g id="rays"><use href="#ray"/><use href="#ray" transform="rotate(15 64 64)"/><use href="#ray" transform="rotate(30 64 64)"/><use href="#ray" transform="rotate(45 64 64)"/><use href="#ray" transform="rotate(60 64 64)"/><use href="#ray" transform="rotate(75 64 64)"/></g>
+  </defs>
+  <rect width="128" height="128" fill="#0b0b0b"/><rect width="128" height="128" fill="url(#board)"/>
+  <path fill="#aaa" d="M20 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zm88 84 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM94 15h3v3h-3zM30 109h3v3h-3z"/>
+  <path d="M3 64Q63-18 125 64Q64 146 3 64Z" fill="#eee" stroke="#777" stroke-width="2"/>
+  <circle cx="64" cy="64" r="38" fill="url(#iris)"/>
+  <use href="#rays"/><use href="#rays" transform="rotate(90 64 64)"/><use href="#rays" transform="rotate(180 64 64)"/><use href="#rays" transform="rotate(270 64 64)"/>
+  <circle cx="64" cy="64" r="24" fill="#050505"/>
+  <path fill="white" d="M53 47h8v22h-8zm14 0h8v22h-8zM53 74h8v8h-8zm14 0h8v8h-8z"/>
+  <circle cx="85" cy="41" r="5" fill="white"/>
+</svg>

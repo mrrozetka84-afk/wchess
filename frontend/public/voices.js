@@ -78,6 +78,18 @@ export function createVoices(button,bus,language,request=fetch){
     node.start(ctx.currentTime+(ending ? .42 : event==='hello' ? 0 : .15));
   }
   async function speak(text){
+    if(selected==='gotham'){
+      stop();comment=text;
+      if(!enabled||!text||!bus()||!speech||!globalThis.SpeechSynthesisUtterance)return;
+      const emphatic=/[A-Z]{4}/.test(text);
+      const line=new SpeechSynthesisUtterance(text.replace(/RO+K/g,'ROOK').replace(/QUE+N/g,'QUEEN').replace(/NO+/g,'NO'));
+      line.lang='en-US';
+      line.rate=emphatic ? .86 : 1.1;
+      line.pitch=emphatic?1.35:1;
+      line.onend=line.onerror=()=>{if(utterance===line)utterance=null};
+      utterance=line;speech.speak(line);
+      return;
+    }
     if(selected!=='steve')return;
     stop();comment=text;
     const audio=enabled&&text&&bus();
@@ -113,7 +125,7 @@ export function createVoices(button,bus,language,request=fetch){
   function select(id){
     stop();
     comment='';
-    selected=id==='steve'||Object.hasOwn(packs,id)?id:null;
+    selected=id==='steve'||id==='gotham'||Object.hasOwn(packs,id)?id:null;
     update();
     if(selected&&selected!=='steve')play('hello');
   }
@@ -121,7 +133,7 @@ export function createVoices(button,bus,language,request=fetch){
     enabled=!enabled;
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
     stop();update();
-    if(enabled&&selected==='steve')speak(comment);
+    if(enabled&&(selected==='steve'||selected==='gotham'))speak(comment);
     else if(enabled)play('hello');
   };
   speech?.addEventListener?.('voiceschanged',update);

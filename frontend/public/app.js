@@ -1,4 +1,5 @@
 import { finishers } from './finishers.js';
+import { gothamLines, gothamEvent } from './gotham.js';
 import { createFinishers,paintFinisher } from './finisher-fx.js';
 import { avatars, validAvatar, adminAvatar, paintAvatar } from './avatars.js';
 import { createAdminDashboard } from './admin-dashboard.js';
@@ -47,6 +48,7 @@ const ratings=[
   {elo:800,name:'gracify',symbol:'G',avatar:gracifyAvatar},
   {elo:1200,name:'Allergia',symbol:'A',avatar:allergiaAvatar},
   {elo:1600,name:'notblxy',symbol:'N',avatar:notblxyAvatar},
+  {elo:2400,name:'Gotham',symbol:'G',avatar:'/gotham.svg',voice:'gotham'},
   {elo:3200,name:'Wemmbu',symbol:'W',avatar:wemmbuAvatar}
 ];
 const silhouette={
@@ -681,6 +683,7 @@ function chooseBot(bot){
     gracify:language==='ru'?lines.hello[1]:'Let’s make this a good game.',
     Allergia:language==='ru'?'ALIEN GAMBIT!!!!':'Let’s play Minecraft instead.',
     notblxy:notblxyComments.hello[0],
+    Gotham:gothamLines.hello[0],
     Wemmbu:'You can have mid. I need height.'
   };
   $('bot-preview-line').textContent=greetings[bot.name];
@@ -883,7 +886,8 @@ function say(event,m,victim){
     selectedBot.avatar===gracifyAvatar?gracifyComments:
     selectedBot.avatar===allergiaAvatar?allergiaComments:
     selectedBot.avatar===wemmbuAvatar?wemmbuComments:
-    selectedBot.avatar===notblxyAvatar?notblxyComments:null;
+    selectedBot.avatar===notblxyAvatar?notblxyComments:
+    selectedBot.voice==='gotham'?gothamLines:null;
  if(!comments&&selectedBot.avatar!==akiAvatar&&!result&&
     (said.has(event)&&ply-said.get(event)<(event==='quiet'?24:7)||event===lastEvent))return;
   let text=comments
@@ -891,7 +895,8 @@ function say(event,m,victim){
    : selectedBot.avatar===akiAvatar
    ? akiLine(chatter.at(-1)?.text)
      : lines[event][selectedBot.elo/400-1];
-  if(language==='en'&&selectedBot.avatar!==wemmbuAvatar&&selectedBot.avatar!==akiAvatar&&comments!==notblxyComments)text=englishBotLine(event);
+  if(language==='en'&&selectedBot.avatar!==wemmbuAvatar&&selectedBot.avatar!==akiAvatar&&comments!==notblxyComments&&comments!==gothamLines)text=englishBotLine(event);
+  if(comments===gothamLines)voices.speak(text);
  if(m)text=text.replace('@',engine.square(m.to)).replace('%',taken[victim]||tr('фигуру')).replace('$',ruPiece[m.promo]||'');
   const label=ply?Math.ceil(ply/2)+(ply%2?'. ':': ')+history[ply-1]:'';
  chatter=[{label,text}];
@@ -900,13 +905,18 @@ function say(event,m,victim){
 
 }
 function resetTalk(){said.clear();chatter=[];lastEvent='';endingSeen=false;displayTalk()}
-function react(before,m,previous){
+function react(before,m,previous,grade){
   if(selectedBot.beginner)return;
   if(before.turn!==playerSide){
-    if(selectedBot.avatar===notblxyAvatar&&result)say(result.kind==='draw'?'draw':'win',m);
+    if((selectedBot.avatar===notblxyAvatar||selectedBot.voice==='gotham')&&result)say(result.kind==='draw'?'draw':'win',m);
     return;
   }
  if(result)return say(result.kind==='draw'?'draw':'lose',m);
+ if(selectedBot.voice==='gotham'){
+   const reaction=gothamEvent(engine,before,m,position,grade,history.length);
+   if(reaction)say(reaction,m);
+   return;
+ }
  const piece=before.board[m.from].toLowerCase();
  const victim=m.ep?'p':before.board[m.to]?.toLowerCase();
  const ply=history.length;
@@ -1114,12 +1124,12 @@ function startGame(bot,keepColor=false){
   }
   $('bot-label').textContent=bot.name;
   $('talk-avatar').replaceChildren(botAvatar.firstChild?.cloneNode(true) ?? '');
-  $('talk').lang=bot.avatar===notblxyAvatar?'ru':bot.avatar===wemmbuAvatar?'en':language;
+  $('talk').lang=bot.avatar===notblxyAvatar?'ru':bot.avatar===wemmbuAvatar||bot.voice==='gotham'?'en':language;
   $('coach').lang=bot.avatar===wemmbuAvatar?'en':language;
   $('talk-name').textContent=bot.name;resetTalk();
-  if(bot.avatar===notblxyAvatar)say('hello');
-  $('mute-talk').hidden=!!bot.beginner;
   voices.select(online?null:bot.voice);
+  if(bot.avatar===notblxyAvatar||bot.voice==='gotham')say('hello');
+  $('mute-talk').hidden=!!bot.beginner;
   $('bot-rating').textContent=bot.elo+' ELO';
   if(activeAvatar)paintAvatar($('player-avatar'),activeAvatar,playerName.textContent);
   else {
@@ -1792,11 +1802,12 @@ function commit(m){
     const reason=engine.claimable(position,keys);
     if(reason&&engine.evaluate(position)<=0)result={kind:'draw',reason};
   }
-  react(before,valid,previous);
+  const coached=coaching()&&before.turn===playerSide;
+  const grade=coached?null:assessMove(engine,before,previousLegal,valid,history.slice(0,-1)).grade;
+  react(before,valid,previous,grade);
   const queued=resolvePlan();
   saveFrame();
-  timeline[history.length].grade=coaching()&&before.turn===playerSide
-    ?reviewAt(history.length)?.badge:assessMove(engine,before,previousLegal,valid,history.slice(0,-1)).grade;
+  timeline[history.length].grade=coached?reviewAt(history.length)?.badge:grade;
   render();
   if(queued){commit(queued);return}
   playEffects(before,valid,true);
